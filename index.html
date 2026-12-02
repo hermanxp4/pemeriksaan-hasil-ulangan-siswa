@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <!-- build: 20261130-tema-tosca-1 — tema Hijau Tosca Segar (sidebar tosca gelap #115E59/#0F766E, aksen tosca #14B8A6/#2DD4BF, latar terang #F0FDFB, teks #134E4A/#334155); panel pilihan kamera dulu (Kamera Bawaan HP utama via capture=environment, Kamera Live hanya bila dipilih) karena getUserMedia ditolak di WebView dalam aplikasi lain; fallback + panduan buka di Chrome -->
+    <link rel="icon" href="data:," />
+    <title>Pemeriksaan Hasil Ulangan Siswa — Versi Link Publik (SD)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+      :root{
+        --bg:#f0fdfb; --card:#ffffff; --ink:#134e4a; --ink2:#334155; --muted:#55716d;
+        --line:#cfe8e3; --line2:#e2f2ef;
+        --navy:#115e59; --navy2:#0f766e; --navy3:#0d9488;
+        --tosca:#14b8a6; --tosca-light:#2dd4bf; --tosca-dark:#115e59;
+        --green:#0d9488; --green-d:#0f766e; --green-soft:#ccfbf1;
+        --red:#e5484d; --red-soft:#fdecec; --amber:#b45309; --amber-soft:#fdf3e0;
+        --sky:#0e7490; --sky-soft:#e0f7f5;
+        --radius:16px;
+        --shadow:0 1px 3px rgba(15,118,110,.06),0 6px 20px rgba(15,118,110,.07);
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{font-family:"Plus Jakarta Sans",system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+      button,[role="button"],select,input:not([type="checkbox"]),textarea{font-family:inherit;font-size:inherit}
+      button{min-height:40px}
+      input:not([type="checkbox"]),select{min-height:42px}
+      textarea{min-height:44px}
+      :focus-visible{outline:3px solid rgba(20,184,166,.55);outline-offset:2px}
+
+      /* ===== Layout ===== */
+      .layout{display:flex;min-height:100vh}
+      .sidebar{position:fixed;inset:0 auto 0 0;width:266px;background:linear-gradient(180deg,#115e59 0%,#0f766e 58%,#134e4a 100%);color:#d9f5f0;display:flex;flex-direction:column;z-index:60}
+      .brand{display:flex;gap:12px;align-items:center;padding:20px 18px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+      .brand .mark{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:linear-gradient(135deg,#0f766e,#14b8a6);box-shadow:0 4px 12px rgba(45,212,191,.35);display:flex;align-items:center;justify-content:center}
+      .brand .mark svg{width:26px;height:26px}
+      .brand h1{font-size:16.5px;line-height:1.25;margin:0;color:#fff;font-weight:800;letter-spacing:.2px}
+      .brand p{margin:2px 0 0;font-size:12px;color:#5eead4;font-weight:600}
+      .nav{padding:14px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+      .nav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;color:#c8ece7;font-weight:600;font-size:14.5px;padding:11px 12px;border-radius:10px;cursor:pointer;min-height:46px}
+      .nav button svg{width:20px;height:20px;flex:0 0 20px;opacity:.9}
+      .nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+      .nav button.active{background:linear-gradient(90deg,#0d9488,#14b8a6);color:#fff;box-shadow:0 4px 14px rgba(45,212,191,.45)}
+      .side-foot{margin-top:auto;padding:14px 18px;border-top:1px solid rgba(255,255,255,.10);font-size:12.5px;color:#8fc9c2}
+      .side-foot .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+      .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2dd4bf;margin-right:6px}
+      .side-foot .exam-name{margin-top:6px;color:#c8ece7;font-weight:600;overflow-wrap:break-word}
+      .main{flex:1;margin-left:266px;padding:26px 28px 60px;min-width:0}
+      .topbar{display:none}
+      .overlay{display:none}
+
+      /* ===== Components ===== */
+      .page{display:none;animation:fade .18s ease}
+      .page.show{display:block}
+      @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+      @media (prefers-reduced-motion:reduce){.page{animation:none}}
+      .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-bottom:20px}
+      .card h2.title{font-size:21px;margin:0 0 4px;display:flex;align-items:center;gap:10px;font-weight:800}
+      .card h2.title svg{width:24px;height:24px;color:var(--green)}
+      .card .sub{color:var(--muted);margin:0 0 6px;font-size:14px}
+      .kicker{display:inline-block;background:var(--green-soft);color:var(--green-d);font-weight:800;font-size:11.5px;letter-spacing:1.2px;padding:5px 12px;border-radius:999px;text-transform:uppercase}
+      .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700;padding:10px 18px;border-radius:10px;cursor:pointer;font-size:14.5px;text-decoration:none}
+      .btn:hover{border-color:#7dd3c8;background:#f0fdfb}
+      .btn.green{background:var(--green);border-color:var(--green);color:#fff}
+      .btn.green:hover{background:var(--green-d);border-color:var(--green-d)}
+      .btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+      .btn.navy:hover{background:var(--navy3)}
+      .btn.red{background:var(--red);border-color:var(--red);color:#fff}
+      .btn.soft-red{background:var(--red-soft);border-color:#f6cfcf;color:#b4232a}
+      .btn.sm{padding:7px 13px;min-height:38px;font-size:13.5px}
+      .btn:disabled{opacity:.55;cursor:not-allowed}
+      .btn svg{width:18px;height:18px}
+      .grid{display:grid;gap:16px}
+      .cols-4{grid-template-columns:repeat(4,1fr)}
+      .cols-3{grid-template-columns:repeat(3,1fr)}
+      .cols-2{grid-template-columns:repeat(2,1fr)}
+      label.flabel{display:block;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--ink2);margin:0 0 7px}
+      .field input,.field select,.field textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 13px;background:#fff;color:var(--ink)}
+      .field textarea{resize:vertical}
+      .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--tosca);outline:none;box-shadow:0 0 0 3px rgba(20,184,166,.18)}
+      .form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+      .badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;white-space:nowrap}
+      .badge.green{background:var(--green-soft);color:var(--green-d)}
+      .badge.red{background:var(--red-soft);color:#b4232a}
+      .badge.grey{background:#e6f4f1;color:var(--muted)}
+      .badge.amber{background:var(--amber-soft);color:var(--amber)}
+      .badge.sky{background:var(--sky-soft);color:var(--sky)}
+      .note{border-radius:12px;padding:14px 16px;font-size:14px}
+      .note.public{background:var(--sky-soft);border:1px solid #99e5dc;color:#134e4a}
+      .note.warn{background:var(--amber-soft);border:1px solid #f0dcb2;color:#7c4a03}
+      .note.dark{background:linear-gradient(135deg,#115e59,#0f766e);color:#d9f5f0;border:1px solid var(--navy)}
+      .note.dark b{color:#5eead4}
+      .empty{border:1.6px dashed #8fd0c7;border-radius:12px;padding:26px;text-align:center;color:var(--muted);background:#f7fdfc}
+      .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:13px 20px;border-radius:12px;font-weight:600;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:min(92vw,560px);text-align:center}
+      .toast.show{opacity:1;transform:translateX(-50%)}
+      .modal-wrap{position:fixed;inset:0;background:rgba(19,78,74,.55);display:none;align-items:flex-start;justify-content:center;z-index:150;padding:18px;overflow-y:auto}
+      .modal-wrap.show{display:flex}
+      .modal{background:#fff;border-radius:16px;max-width:640px;width:100%;padding:24px;margin:auto 0;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+      .modal h3{margin:0 0 8px;font-size:19px}
+      .modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+
+      /* Dashboard */
+      .dash-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;flex-wrap:wrap}
+      .dash-head h2{font-size:25px;margin:10px 0 4px;font-weight:800;line-height:1.25}
+      .dash-head .meta{color:var(--muted);font-size:14.5px}
+      .dash-actions{display:flex;gap:10px;flex-wrap:wrap}
+      .stat{position:relative}
+      .stat .lbl{font-size:12px;font-weight:800;letter-spacing:.7px;color:var(--muted);text-transform:uppercase}
+      .stat .big{font-size:34px;font-weight:800;margin-top:8px;line-height:1.05}
+      .stat .big small{font-size:15px;color:var(--muted);font-weight:600}
+      .stat .extra{font-size:13.5px;color:var(--muted);margin-top:5px}
+      .stat .ic{position:absolute;top:20px;right:20px;width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:#e6f7f4;color:var(--ink2)}
+      .stat .ic svg{width:22px;height:22px}
+      .stat .ic.g{background:var(--green-soft);color:var(--green-d)}
+      .stat .ic.s{background:var(--sky-soft);color:var(--sky)}
+      .stat .ic.a{background:var(--amber-soft);color:var(--amber)}
+      .range-flex{display:flex;gap:22px;margin-top:8px}
+      .range-flex .lab{font-size:13px;color:var(--muted)}
+      .range-flex .val{font-size:24px;font-weight:800}
+      .chart{display:flex;align-items:flex-end;gap:6%;height:230px;padding:18px 8px 0;border-bottom:2px solid var(--line)}
+      .chart .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+      .chart .bar{width:min(74px,80%);border-radius:8px 8px 0 0;min-height:3px;position:relative}
+      .chart .bar b{position:absolute;top:-24px;left:0;right:0;text-align:center;font-size:14px}
+      .chart-x{display:flex;gap:6%;padding:8px 8px 0}
+      .chart-x span{flex:1;text-align:center;font-size:13px;color:var(--muted);font-weight:600}
+      .flow-item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f0fdfa;border:1px solid var(--line2);border-radius:11px;padding:13px 15px;margin-bottom:10px;font-weight:600}
+      .dash-grid{display:grid;grid-template-columns:1.9fr 1fr;gap:20px;align-items:start}
+
+      /* Kunci */
+      .key-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px}
+      .key-cell{border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#f8fdfc;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+      .key-cell .no{font-weight:800;margin-right:2px}
+      .opt-btn{width:34px;height:34px;min-height:34px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-weight:800;cursor:pointer;color:var(--ink2);padding:0}
+      .opt-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+      .key-cell .bbt{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:700}
+      .key-cell .bbt input{width:52px;min-height:34px;border:1.5px solid var(--line);border-radius:8px;padding:4px 7px;text-align:center}
+      .inline-ctl{display:flex;gap:9px}
+      .inline-ctl input{flex:1}
+
+      /* Scan */
+      .scan-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+      .scan-card{border:2px dashed #8fd0c7;border-radius:14px;padding:26px 16px;text-align:center;cursor:pointer;background:#f8fdfc;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;font:inherit;color:inherit}
+      .scan-card:hover{border-color:var(--green);background:var(--green-soft)}
+      .scan-card .ic{width:56px;height:56px;border-radius:14px;background:#dcf5f1;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+      .scan-card .ic svg{width:28px;height:28px}
+      .scan-card.green{border-color:#2dd4bf;background:#ecfdf9}
+      .scan-card.green .ic{background:var(--green);color:#fff}
+      .scan-card b{font-size:16px}
+      .scan-card span{color:var(--muted);font-size:13.5px}
+      .queue{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+      .sheet-card{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff}
+      .sheet-thumb{height:150px;background:linear-gradient(135deg,#115e59,#0f766e);position:relative;display:flex;align-items:center;justify-content:center;color:#7fc4bb}
+      .sheet-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+      .sheet-thumb .badge{position:absolute;top:10px;right:10px}
+      .sheet-body{padding:13px 15px 15px}
+      .sheet-body b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .sheet-body .fn{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 11px}
+      .sheet-body .row{display:flex;gap:8px}
+      .sheet-body .row .btn{flex:1}
+      .icon-btn{width:42px;flex:0 0 42px;border:1px solid #f0caca;background:var(--red-soft);color:#b4232a;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+      .icon-btn svg{width:18px;height:18px}
+      #camPanel video{width:100%;border-radius:12px;background:#000;max-height:52vh}
+      #camPanel img.shot{width:100%;border-radius:12px;max-height:52vh;object-fit:contain;background:#000}
+
+      /* Pemeriksaan */
+      .periksa-grid{display:grid;grid-template-columns:minmax(280px,420px) 1fr;gap:20px;align-items:start}
+      .preview-box{background:linear-gradient(160deg,#115e59,#134e4a);border-radius:12px;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8fd0c7;gap:10px;overflow:hidden;text-align:center;padding:12px}
+      .preview-box img{width:100%;height:100%;max-height:560px;object-fit:contain;border-radius:8px}
+      .ans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:11px}
+      .ans-cell{border:1.6px solid var(--line);border-radius:11px;padding:10px 11px;background:#f8fdfc}
+      .ans-cell.ok{border-color:#5eead4;background:#ecfdf9}
+      .ans-cell.bad{border-color:#f0b9bc;background:#fdf3f3}
+      .ans-cell .top{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:6px}
+      .ans-cell select{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px;min-height:38px;background:#fff}
+      .ans-cell .st{font-size:12.5px;font-weight:800;margin-top:6px}
+      .st.ok{color:var(--green-d)} .st.bad{color:#b4232a} .st.empty{color:var(--amber)}
+
+      /* Tables */
+      .table-wrap{overflow-x:auto}
+      table.rtable{width:100%;border-collapse:collapse;font-size:14.5px}
+      table.rtable th{background:var(--navy);color:#fff;text-align:left;padding:12px 14px;font-size:12.5px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+      table.rtable th:first-child{border-radius:10px 0 0 0}
+      table.rtable th:last-child{border-radius:0 10px 0 0}
+      table.rtable td{padding:12px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}
+      table.rtable tr:hover td{background:#f0fdfa}
+      .num-b{color:var(--green-d);font-weight:800}.num-s{color:#b4232a;font-weight:800}
+      .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+      .toolbar .grow{flex:1;min-width:170px}
+      .toolbar input,.toolbar select{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 13px;background:#fff}
+      .toolbar .w-sel{width:210px}
+
+      /* Laporan */
+      .doc-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+      .doc-card{border:1.6px solid var(--line);border-radius:13px;padding:17px;text-align:left;background:#f8fdfc;cursor:pointer;font:inherit;color:inherit;width:100%}
+      .doc-card:hover{border-color:#7dd3c8}
+      .doc-card.sel{border-color:var(--green);background:var(--green-soft)}
+      .doc-card .ic{width:44px;height:44px;border-radius:11px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:10px}
+      .doc-card .ic svg{width:22px;height:22px}
+      .doc-card b{display:block;font-size:15px;margin-bottom:3px}
+      .doc-card span{font-size:13px;color:var(--muted)}
+      .report-preview{background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px 30px 36px;box-shadow:var(--shadow)}
+      .report-preview .kop{text-align:center;border-bottom:3px double #0f766e;padding-bottom:14px;margin-bottom:16px}
+      .report-preview .kop .sch{font-size:21px;font-weight:800;letter-spacing:.4px;text-transform:uppercase}
+      .report-preview .kop .ttl{font-size:15px;font-weight:700;margin-top:3px;text-transform:uppercase}
+      .meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#f0fdfa;border:1px solid var(--line2);border-radius:10px;padding:13px 16px;font-size:13.5px;margin-bottom:18px}
+      table.ptable{width:100%;border-collapse:collapse;font-size:13.5px}
+      table.ptable th,table.ptable td{border:1px solid #bcdcd6;padding:7px 9px;text-align:left}
+      table.ptable th{background:#e6f7f4}
+      .sign-flex{display:flex;justify-content:space-between;gap:30px;margin-top:34px;flex-wrap:wrap}
+      .sign-box{min-width:200px;font-size:14px}
+      .sign-box .nm{margin-top:58px;font-weight:800;text-decoration:underline}
+
+      .chips{display:flex;flex-wrap:wrap;gap:8px}
+      .chip{background:var(--red-soft);color:#b4232a;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px}
+      .chip.g{background:var(--green-soft);color:var(--green-d)}
+
+      @media (max-width:1100px){
+        .cols-4{grid-template-columns:repeat(2,1fr)}
+        .doc-cards{grid-template-columns:repeat(2,1fr)}
+        .dash-grid{grid-template-columns:1fr}
+        .periksa-grid{grid-template-columns:1fr}
+        .form-grid{grid-template-columns:repeat(2,1fr)}
+      }
+      @media (max-width:900px){
+        .sidebar{display:none}
+        .sidebar.open{display:flex;box-shadow:20px 0 50px rgba(0,0,0,.35)}
+        .main{margin-left:0;padding:16px 14px 50px}
+        .topbar{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#115e59,#0f766e);color:#fff;margin:-16px -14px 16px;padding:12px 14px;position:sticky;top:0;z-index:50}
+        .topbar button{background:var(--green);color:#fff;border:0;border-radius:9px;font-weight:800;padding:9px 16px;cursor:pointer;min-height:42px}
+        .topbar .t{font-weight:800;font-size:15px;line-height:1.3}
+        .topbar .s{font-size:11.5px;color:#5eead4;font-weight:600}
+        .overlay{display:block;position:fixed;inset:0;background:rgba(19,78,74,.5);z-index:55;opacity:0;pointer-events:none;transition:.2s}
+        .overlay.show{opacity:1;pointer-events:auto}
+        .scan-cards{grid-template-columns:1fr}
+      }
+      @media (max-width:640px){
+        .cols-4,.cols-3,.cols-2,.form-grid,.doc-cards{grid-template-columns:1fr}
+        .meta-grid{grid-template-columns:repeat(2,1fr)}
+        .card{padding:17px}
+        .dash-head h2{font-size:21px}
+        .report-preview{padding:20px 14px 26px}
+        table.rtable thead{display:none}
+        table.rtable,table.rtable tbody,table.rtable tr,table.rtable td{display:block;width:100%}
+        table.rtable tr{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;background:#fff;padding:6px 4px}
+        table.rtable td{border:0;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 12px;text-align:right}
+        table.rtable td::before{content:attr(data-label);font-size:11.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);text-align:left}
+        .toolbar .w-sel{width:100%}
+        .sign-flex{flex-direction:column}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar" id="sidebar" aria-label="Menu utama">
+        <div class="brand">
+          <div class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+          </div>
+          <div>
+            <h1>Pemeriksaan Hasil Ulangan</h1>
+            <p>Evaluasi Berbasis Kertas · SD</p>
+          </div>
+        </div>
+        <nav class="nav" id="mainNav">
+          <button data-page="dashboard" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.8A9 9 0 0 1 21.2 9H15z"/></svg>Dashboard</button>
+          <button data-page="ujian"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-4h6v4M9 11h.01M15 11h.01M12 14h.01"/></svg>Data Ujian</button>
+          <button data-page="kunci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3m-3.5 3.5L19 9m-5-1.5L16.5 10"/></svg>Kunci Jawaban</button>
+          <button data-page="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Scan Jawaban Siswa</button>
+          <button data-page="periksa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5L9 20H4v-5z"/><path d="M13 6l5 5M4 20l-1.2 1.2"/></svg>Pemeriksaan Otomatis</button>
+          <button data-page="hasil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M8 3v18" stroke-dasharray="0"/></svg>Hasil Nilai</button>
+          <button data-page="analisis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/></svg>Analisis Soal</button>
+          <button data-page="laporan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4V9h16v9h-2"/><rect x="6" y="14" width="12" height="7"/></svg>Laporan &amp; Ekspor</button>
+          <button data-page="pengaturan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.14-1.4l2-1.55-2-3.46-2.36.95A7 7 0 0 0 14.1 5.1L13.7 2.6h-3.4l-.4 2.5a7 7 0 0 0-2.4 1.44l-2.36-.95-2 3.46 2 1.55a7 7 0 0 0 0 2.8l-2 1.55 2 3.46 2.36-.95a7 7 0 0 0 2.4 1.44l.4 2.5h3.4l.4-2.5a7 7 0 0 0 2.4-1.44l2.36.95 2-3.46-2-1.55c.1-.45.14-.92.14-1.4z"/></svg>Pengaturan</button>
+        </nav>
+        <div class="side-foot">
+          <div class="row"><span>Status Penyimpanan:</span><span><span class="dot"></span><b style="color:#2dd4bf">Aktif</b></span></div>
+          <div style="margin-top:4px">Tersimpan lokal di browser perangkat ini (versi link publik).</div>
+          <div class="exam-name" id="sideExamName"></div>
+        </div>
+      </aside>
+      <div class="overlay" id="overlay"></div>
+
+      <main class="main">
+        <div class="topbar">
+          <button id="btnMenu" type="button">☰ Menu</button>
+          <div>
+            <div class="t">Pemeriksaan Hasil Ulangan</div>
+            <div class="s">Evaluasi Berbasis Kertas · Versi SD · Link Publik</div>
+          </div>
+        </div>
+
+        <section class="page show" id="page-dashboard"><div id="mDashboard"></div></section>
+        <section class="page" id="page-ujian"><div id="mUjian"></div></section>
+        <section class="page" id="page-kunci"><div id="mKunci"></div></section>
+        <section class="page" id="page-scan"><div id="mScan"></div></section>
+        <section class="page" id="page-periksa"><div id="mPeriksa"></div></section>
+        <section class="page" id="page-hasil"><div id="mHasil"></div></section>
+        <section class="page" id="page-analisis"><div id="mAnalisis"></div></section>
+        <section class="page" id="page-laporan"><div id="mLaporan"></div></section>
+        <section class="page" id="page-pengaturan"><div id="mPengaturan"></div></section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+    <div class="modal-wrap" id="modalWrap"><div class="modal" id="modalBox"></div></div>
+
+    <input type="file" id="fileFoto" accept="image/*" multiple hidden />
+    <input type="file" id="fileCam" accept="image/*" capture="environment" hidden />
+    <input type="file" id="filePdf" accept="application/pdf" hidden />
+    <input type="file" id="fileRestore" accept=".json,application/json" hidden />
+
+    <script>
+"use strict";
+/* ================= State ================= */
+var LS_KEY = "periksaPublikSD.v1";
+function todayStr(){ var d=new Date(); function p(n){return (n<10?"0":"")+n;} return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function uid(){ return "s"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function defaultState(){
+  return {
+    exam:{ sekolah:"SDN 1 Sungai Danau", guru:"Herman", kepsek:"Misriati, S.Pd",
+      mapel:"Matematika - Pecahan", kelas:"Kelas 4 / Fase B", semester:"Ganjil (1)",
+      tahun:"2026/2027", jenis:"Ulangan Harian", peserta:0, tanggal:todayStr() },
+    key:{ pgCount:0, essayCount:0, kktp:75, opsi:4, pg:[], essays:[] },
+    sheets:[]
+  };
+}
+function loadState(){
+  try{ var raw=localStorage.getItem(LS_KEY); if(!raw) return defaultState();
+    var s=JSON.parse(raw); if(!s||!s.exam||!s.key||!Array.isArray(s.sheets)) return defaultState(); return s;
+  }catch(e){ return defaultState(); }
+}
+var state = loadState();
+var ui = { page:"dashboard", periksaId:null, hasilQ:"", hasilSort:"nama", lapType:"nilai", lapSiswa:"semua", camFacing:"environment", camStream:null, camShot:null };
+
+function save(showErr){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch(e){ toast("Penyimpanan browser penuh — foto lama mungkin terlalu besar. Hapus beberapa lembar atau buat cadangan JSON."); }
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function fmt(n){ var v=Math.round(n*10)/10; return (v%1===0)? String(Math.round(v))+".0" : String(v); }
+function letters(){ return state.key.opsi===5 ? ["A","B","C","D","E"] : ["A","B","C","D"]; }
+
+/* ================= Scoring ================= */
+function maxScore(){
+  var m=0; state.key.pg.forEach(function(q){ m+= (parseFloat(q.weight)||0); });
+  state.key.essays.forEach(function(e){ m+= (parseFloat(e.max)||0); }); return m;
+}
+function syncSheet(sh){
+  while(sh.answers.length < state.key.pgCount) sh.answers.push("");
+  sh.answers.length = state.key.pgCount;
+  while(sh.essayScores.length < state.key.essayCount) sh.essayScores.push(0);
+  sh.essayScores.length = state.key.essayCount;
+}
+function scoreSheet(sh){
+  syncSheet(sh);
+  var benar=0, salah=0, kosong=0, pgScore=0;
+  for(var i=0;i<state.key.pgCount;i++){
+    var a=(sh.answers[i]||"").toUpperCase(), k=state.key.pg[i];
+    if(!a){ kosong++; }
+    else if(k && a===k.answer){ benar++; pgScore += (parseFloat(k.weight)||0); }
+    else { salah++; }
+  }
+  var esScore=0; sh.essayScores.forEach(function(v){ esScore += (parseFloat(v)||0); });
+  var total = pgScore + esScore, mx = maxScore();
+  var nilai = mx>0 ? (total/mx*100) : 0;
+  return { benar:benar, salah:salah, kosong:kosong, pgScore:pgScore, essay:esScore, total:total, max:mx, nilai:Math.round(nilai*10)/10 };
+}
+function verifiedSheets(){ return state.sheets.filter(function(s){return s.verified;}); }
+function stats(){
+  var vs = verifiedSheets().map(function(sh){ var sc=scoreSheet(sh); return {sh:sh, sc:sc}; });
+  var n=vs.length, tuntas=vs.filter(function(x){return x.sc.nilai>=state.key.kktp;}).length;
+  var avg = n? vs.reduce(function(a,x){return a+x.sc.nilai;},0)/n : 0;
+  var hi = n? Math.max.apply(null, vs.map(function(x){return x.sc.nilai;})) : 0;
+  var lo = n? Math.min.apply(null, vs.map(function(x){return x.sc.nilai;})) : 0;
+  return { list:vs, n:n, tuntas:tuntas, belum:n-tuntas, pct: n? Math.round(tuntas/n*100):0, avg:Math.round(avg*10)/10, hi:hi, lo:lo };
+}
+
+/* ================= UI helpers ================= */
+var toastTimer=null;
+function toast(msg){ var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove("show"); },3400); }
+function openModal(html){ document.getElementById("modalBox").innerHTML=html; document.getElementById("modalWrap").classList.add("show"); }
+function closeModal(){ document.getElementById("modalWrap").classList.remove("show"); }
+document.getElementById("modalWrap").addEventListener("click",function(e){ if(e.target===this) closeModal(); });
+function confirmModal(title,msg,btnLabel,onYes){
+  openModal("<h3>"+esc(title)+"</h3><p style='color:var(--muted)'>"+esc(msg)+"</p><div class='actions'>"+
+    "<button class='btn' id='cmNo'>Batal</button><button class='btn red' id='cmYes'>"+esc(btnLabel)+"</button></div>");
+  document.getElementById("cmNo").onclick=closeModal;
+  document.getElementById("cmYes").onclick=function(){ closeModal(); onYes(); };
+}
+function go(page){
+  ui.page=page;
+  document.querySelectorAll(".page").forEach(function(p){ p.classList.remove("show"); });
+  document.getElementById("page-"+page).classList.add("show");
+  document.querySelectorAll("#mainNav button").forEach(function(b){ b.classList.toggle("active", b.dataset.page===page); });
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("overlay").classList.remove("show");
+  if(page!=="scan") stopCamera();
+  render();
+  window.scrollTo(0,0);
+}
+document.getElementById("mainNav").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-page]"); if(b) go(b.dataset.page);
+});
+document.getElementById("btnMenu").addEventListener("click",function(){
+  document.getElementById("sidebar").classList.add("open");
+  document.getElementById("overlay").classList.add("show");
+});
+document.getElementById("overlay").addEventListener("click",function(){
+  document.getElementById("sidebar").classList.remove("open");
+  this.classList.remove("show");
+});
+function download(name, content, type){
+  var blob=new Blob([content],{type:type||"text/plain;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+}
+function render(){ renderDashboard(); renderUjian(); renderKunci(); renderScan(); renderPeriksa(); renderHasil(); renderAnalisis(); renderLaporan(); renderPengaturan();
+  document.getElementById("sideExamName").textContent = state.exam.mapel+" ("+state.exam.kelas+")"; }
+
+/* ================= 1. Dashboard ================= */
+function renderDashboard(){
+  var st=stats(), ex=state.exam, totalSoal=state.key.pgCount+state.key.essayCount;
+  var buckets=[0,0,0,0,0];
+  st.list.forEach(function(x){ var v=x.sc.nilai; var i= v<60?0 : v<70?1 : v<80?2 : v<90?3 : 4; buckets[i]++; });
+  var maxB=Math.max.apply(null,buckets.concat([1]));
+  var colors=["#e5484d","#f59e0b","#2dd4bf","#14b8a6","#0f766e"];
+  var labels=["< 60","60 - 69","70 - 79","80 - 89","90 - 100"];
+  var chart="", chartX="";
+  buckets.forEach(function(b,i){ var h=Math.round(b/maxB*88);
+    chart+="<div class='col'><div class='bar' style='height:"+Math.max(h,2)+"%;background:"+colors[i]+"'>"+(b? "<b>"+b+"</b>":"")+"</div></div>";
+    chartX+="<span>"+labels[i]+"</span>"; });
+  var peserta = parseInt(ex.peserta)||0;
+  document.getElementById("mDashboard").innerHTML =
+  "<div class='card'><div class='dash-head'><div>"+
+    "<span class='kicker'>Ringkasan Evaluasi</span>"+
+    "<h2>"+esc(ex.mapel)+" - "+esc(ex.jenis)+"</h2>"+
+    "<div class='meta'>"+esc(ex.sekolah)+" • "+esc(ex.kelas)+" • Guru: "+esc(ex.guru)+"</div></div>"+
+    "<div class='dash-actions'>"+
+      "<button class='btn green' id='dScan'>📷 Mulai Scan LJK</button>"+
+      "<button class='btn' id='dSim'>🗄 Muat Data Simulasi</button>"+
+    "</div></div></div>"+
+  "<div class='note public' style='margin-bottom:20px'><b>Versi Link Publik:</b> aplikasi ini bisa dipakai siapa saja yang membuka link. Data yang Anda isi <b>hanya tersimpan di browser perangkat ini</b> — tidak tersimpan di server, tidak dibagikan, dan tidak bisa dilihat pengunjung lain. Setiap guru yang membuka link memulai dengan aplikasinya sendiri.</div>"+
+  "<div class='grid cols-4'>"+
+    "<div class='card stat'><div class='lbl'>Siswa Diperiksa</div><div class='big'>"+st.n+" <small>/ "+(peserta||st.n)+" peserta</small></div><div class='ic'>👥</div></div>"+
+    "<div class='card stat'><div class='lbl'>Ketuntasan (KKTP: "+state.key.kktp+")</div><div class='big' style='color:var(--green-d)'>"+st.pct+"%</div><div class='extra'>("+st.tuntas+" Tuntas, <span style='color:#b4232a;font-weight:700'>"+st.belum+" Belum</span>)</div><div class='ic g'>✔</div></div>"+
+    "<div class='card stat'><div class='lbl'>Rata-Rata Kelas</div><div class='big'>"+(st.n? fmt(st.avg):"—")+"</div><div class='extra'>skala 100</div><div class='ic s'>📈</div></div>"+
+    "<div class='card stat'><div class='lbl'>Rentang Nilai</div><div class='range-flex'><div><div class='lab'>Tertinggi</div><div class='val' style='color:var(--green-d)'>"+(st.n? fmt(st.hi):"—")+"</div></div><div><div class='lab'>Terendah</div><div class='val' style='color:#b4232a'>"+(st.n? fmt(st.lo):"—")+"</div></div></div><div class='ic a'>🏆</div></div>"+
+  "</div>"+
+  "<div class='dash-grid'><div class='card'><h2 class='title'>📊 Grafik Distribusi Nilai Siswa</h2>"+
+    (st.n? "<div class='chart'>"+chart+"</div><div class='chart-x'>"+chartX+"</div>"
+         : "<div class='empty'>Belum ada lembar terverifikasi. Mulai dari menu <b>Scan Jawaban Siswa</b>, atau tekan <b>Muat Data Simulasi</b> untuk melihat contoh.</div>")+
+  "</div>"+
+  "<div><div class='card'><h2 class='title' style='font-size:18px'>🗂 Status Alur Kerja</h2>"+
+    "<div class='flow-item'><span>1. Identitas Ujian</span>"+(ex.sekolah&&ex.guru&&ex.mapel? "<span class='badge green'>Lengkap</span>":"<span class='badge amber'>Belum Lengkap</span>")+"</div>"+
+    "<div class='flow-item'><span>2. Kunci Jawaban</span><span class='badge grey'>"+totalSoal+" Soal</span></div>"+
+    "<div class='flow-item'><span>3. Lembar Terverifikasi</span><span class='badge grey'>"+st.n+" / "+state.sheets.length+" Lembar</span></div>"+
+    "<div class='note dark' style='margin-top:14px'><b>🛡 Prinsip Akurasi Penilaian:</b><br>Setiap hasil pembacaan foto/scan wajib diverifikasi oleh guru sebelum masuk ke daftar nilai resmi.</div>"+
+  "</div></div></div>";
+  document.getElementById("dScan").onclick=function(){ go("scan"); };
+  document.getElementById("dSim").onclick=function(){
+    confirmModal("Muat Data Simulasi?","Data saat ini akan diganti dengan contoh Ulangan Harian Matematika - Pecahan Kelas 4 (5 siswa SD) agar Anda bisa mencoba semua menu.","Muat Simulasi",function(){ loadSimulation(); });
+  };
+}
+
+/* ================= 2. Data Ujian ================= */
+function renderUjian(){
+  var ex=state.exam;
+  function f(label,id,val,type,ph){ return "<div class='field'><label class='flabel' for='"+id+"'>"+label+"</label><input id='"+id+"' type='"+(type||"text")+"' value='"+esc(val)+"' "+(ph? "placeholder='"+esc(ph)+"'":"")+" /></div>"; }
+  function sel(label,id,val,opts){ var o=opts.map(function(x){return "<option "+(x===val?"selected":"")+">"+esc(x)+"</option>";}).join("");
+    return "<div class='field'><label class='flabel' for='"+id+"'>"+label+"</label><select id='"+id+"'>"+o+"</select></div>"; }
+  document.getElementById("mUjian").innerHTML =
+  "<div class='card'><h2 class='title'>🏫 1. Identitas Guru dan Ujian</h2>"+
+  "<p class='sub'>Lengkapi informasi berikut untuk kepala laporan dan lembar hasil pemeriksaan siswa.</p>"+
+  "<div class='form-grid'>"+
+    f("Nama Sekolah *","uSekolah",ex.sekolah)+ f("Nama Guru *","uGuru",ex.guru)+ f("Mata Pelajaran *","uMapel",ex.mapel)+
+    f("Kelas / Fase *","uKelas",ex.kelas)+ sel("Semester","uSemester",ex.semester,["Ganjil (1)","Genap (2)"])+ f("Tahun Pelajaran","uTahun",ex.tahun)+
+    sel("Jenis Penilaian","uJenis",ex.jenis,["Ulangan Harian","Penilaian Harian (PH)","Tugas","Kuis","PTS / Sumatif Tengah Semester","PAS / Sumatif Akhir Semester","Latihan"])+
+    f("Jumlah Peserta Didik","uPeserta",ex.peserta||"","number","0")+
+    f("Tanggal Pemeriksaan","uTanggal",ex.tanggal,"date")+
+    f("Nama Kepala Sekolah (untuk tanda tangan laporan)","uKepsek",ex.kepsek)+
+  "</div>"+
+  "<div style='display:flex;justify-content:flex-end;margin-top:20px'><button class='btn navy' id='uSave'>💾 Simpan Data Ujian</button></div></div>";
+  document.getElementById("uSave").onclick=function(){
+    state.exam={ sekolah:val("uSekolah"), guru:val("uGuru"), kepsek:val("uKepsek"), mapel:val("uMapel"), kelas:val("uKelas"),
+      semester:val("uSemester"), tahun:val("uTahun"), jenis:val("uJenis"), peserta:parseInt(val("uPeserta"))||0, tanggal:val("uTanggal") };
+    state.sheets.forEach(function(s){ if(!s.kelasManual) s.kelas=state.exam.kelas; });
+    save(); render(); toast("Data ujian tersimpan di browser ini.");
+  };
+  function val(id){ return document.getElementById(id).value.trim(); }
+}
+
+/* ================= 3. Kunci Jawaban ================= */
+function renderKunci(){
+  var k=state.key, L=letters();
+  var pgCells="";
+  for(var i=0;i<k.pgCount;i++){ (function(i){
+    var q=k.pg[i]||{answer:"",weight:1};
+    var opts=L.map(function(x){ return "<button type='button' class='opt-btn "+(q.answer===x?"on":"")+"' data-pg='"+i+"' data-opt='"+x+"'>"+x+"</button>"; }).join("");
+    pgCells+="<div class='key-cell'><span class='no'>#"+(i+1)+"</span>"+opts+
+      "<span class='bbt'>Bbt <input type='number' min='0' step='0.5' value='"+(q.weight==null?1:q.weight)+"' data-w='"+i+"' /></span></div>";
+  })(i); }
+  var esHtml="";
+  k.essays.forEach(function(e,i){
+    esHtml+="<div style='border:1px solid var(--line);border-radius:12px;padding:16px;background:#f8fdfc;margin-bottom:12px'>"+
+      "<div class='form-grid' style='grid-template-columns:200px 1fr'><div class='field'><label class='flabel'>Soal Essay #"+(i+1)+" — Skor Maksimal</label>"+
+      "<input type='number' min='0' step='1' value='"+e.max+"' data-esmax='"+i+"' /></div>"+
+      "<div class='field'><label class='flabel'>Kunci Jawaban / Rubrik Penilaian</label>"+
+      "<textarea data-esrub='"+i+"' rows='2' placeholder='Tuliskan pedoman jawaban benar…'>"+esc(e.rubric)+"</textarea></div></div></div>";
+  });
+  document.getElementById("mKunci").innerHTML =
+  "<div class='card'><div class='dash-head'><div><h2 class='title'>🔑 2. Pengaturan Kunci Jawaban &amp; Bobot</h2>"+
+  "<p class='sub'>Tentukan jumlah soal pilihan ganda, soal esai, bobot nilai, dan KKTP.</p></div>"+
+  "<div style='background:#f0fdfa;border:1px solid var(--line2);border-radius:12px;padding:12px 20px;text-align:right'><div style='font-size:12.5px;color:var(--muted);font-weight:700'>Total Skor Maksimal</div><div style='font-size:26px;font-weight:800' id='kTotal'>"+maxScore()+"</div></div></div>"+
+  "<div class='form-grid' style='margin-top:14px'>"+
+    "<div class='field'><label class='flabel'>Jumlah Soal Pilihan Ganda</label><div class='inline-ctl'><input type='number' id='kPgN' min='0' max='100' value='"+k.pgCount+"' /><button class='btn navy' id='kPgApply'>Terapkan</button></div></div>"+
+    "<div class='field'><label class='flabel'>Jumlah Soal Essay</label><div class='inline-ctl'><input type='number' id='kEsN' min='0' max='20' value='"+k.essayCount+"' /><button class='btn navy' id='kEsApply'>Terapkan</button></div></div>"+
+    "<div class='field'><label class='flabel'>Batas Ketuntasan (KKTP)</label><input type='number' id='kKktp' min='0' max='100' value='"+k.kktp+"' /></div>"+
+    "<div class='field'><label class='flabel'>Opsi Pilihan Ganda</label><select id='kOpsi'><option value='4' "+(k.opsi===4?"selected":"")+">A, B, C, D (4 Opsi)</option><option value='5' "+(k.opsi===5?"selected":"")+">A, B, C, D, E (5 Opsi)</option></select></div>"+
+  "</div></div>"+
+  "<div class='card'><div class='dash-head'><h2 class='title' style='font-size:18px'>☰ Kunci Jawaban Pilihan Ganda</h2>"+
+  "<div class='toolbar'><span style='font-size:13.5px;color:var(--muted);font-weight:600'>Bobot default per soal:</span><input type='number' id='kDefW' value='1' min='0' step='0.5' style='width:80px;border:1.5px solid var(--line);border-radius:9px;padding:8px' /><button class='btn sm' id='kSetAll'>Set Semua Bobot</button></div></div>"+
+  (k.pgCount? "<div class='key-grid'>"+pgCells+"</div>" : "<div class='empty'>Belum ada soal pilihan ganda. Isi jumlah soal di atas lalu tekan <b>Terapkan</b>.</div>")+
+  "</div>"+
+  "<div class='card'><h2 class='title' style='font-size:18px'>✎ Kunci &amp; Pedoman Penilaian Soal Essay</h2>"+
+  (k.essayCount? esHtml : "<div class='empty'>Belum ada soal essay. Isi jumlah soal essay di atas lalu tekan <b>Terapkan</b>.</div>")+
+  "<div style='display:flex;justify-content:flex-end;margin-top:16px'><button class='btn green' id='kSave' style='font-size:15.5px;padding:13px 22px'>✔ Simpan Kunci Jawaban &amp; Hitung Ulang Nilai</button></div></div>";
+  function applyCounts(){
+    var pn=Math.max(0,Math.min(100,parseInt(document.getElementById("kPgN").value)||0));
+    var en=Math.max(0,Math.min(20,parseInt(document.getElementById("kEsN").value)||0));
+    while(k.pg.length<pn) k.pg.push({answer:"",weight:1}); k.pg.length=pn; k.pgCount=pn;
+    while(k.essays.length<en) k.essays.push({max:10,rubric:""}); k.essays.length=en; k.essayCount=en;
+    k.kktp=Math.max(0,Math.min(100,parseInt(document.getElementById("kKktp").value)||0));
+    k.opsi=parseInt(document.getElementById("kOpsi").value);
+    if(k.opsi===4) k.pg.forEach(function(q){ if(q.answer==="E") q.answer=""; });
+    state.sheets.forEach(syncSheet); save(); renderKunci(); renderDashboard();
+  }
+  document.getElementById("kPgApply").onclick=applyCounts;
+  document.getElementById("kEsApply").onclick=applyCounts;
+  document.getElementById("kOpsi").onchange=applyCounts;
+  document.getElementById("kKktp").onchange=applyCounts;
+  document.querySelectorAll("[data-pg]").forEach(function(b){
+    b.onclick=function(){ var i=+b.dataset.pg; k.pg[i].answer = (k.pg[i].answer===b.dataset.opt)? "" : b.dataset.opt; save(); renderKunci(); };
+  });
+  document.querySelectorAll("[data-w]").forEach(function(inp){
+    inp.onchange=function(){ k.pg[+inp.dataset.w].weight=parseFloat(inp.value)||0; save();
+      document.getElementById("kTotal").textContent=maxScore(); };
+  });
+  document.getElementById("kSetAll").onclick=function(){ var w=parseFloat(document.getElementById("kDefW").value)||0;
+    k.pg.forEach(function(q){q.weight=w;}); save(); renderKunci(); toast("Semua bobot soal PG diatur ke "+w+"."); };
+  document.getElementById("kSave").onclick=function(){
+    document.querySelectorAll("[data-esmax]").forEach(function(inp){ k.essays[+inp.dataset.esmax].max=parseFloat(inp.value)||0; });
+    document.querySelectorAll("[data-esrub]").forEach(function(t){ k.essays[+inp.dataset.esrub].rubric=t.value; });
+    applyCountsSilent(); save(); render(); toast("Kunci jawaban tersimpan. Nilai semua siswa dihitung ulang.");
+    function applyCountsSilent(){ k.kktp=Math.max(0,Math.min(100,parseInt(document.getElementById("kKktp").value)||0)); }
+  };
+}
+
+/* ================= 4. Scan Jawaban Siswa ================= */
+function guessName(fn){ return fn.replace(/\.[a-z0-9]+$/i,"").replace(/^LJK[_-]?/i,"").replace(/[_-]+/g," ").trim(); }
+function addSheet(name,file,photo,src){
+  var sh={ id:uid(), name:name||"", no:"", kelas:state.exam.kelas, kelasManual:false, file:file||"", photo:photo||null,
+    src:src||"manual", answers:[], essayText:"", essayScores:[], verified:false };
+  syncSheet(sh); state.sheets.push(sh); save(); return sh;
+}
+function compressImage(file,cb){
+  var url=URL.createObjectURL(file); var img=new Image();
+  img.onload=function(){ var max=1100, w=img.width, h=img.height, sc=Math.min(1, max/Math.max(w,h));
+    var c=document.createElement("canvas"); c.width=Math.round(w*sc); c.height=Math.round(h*sc);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+    cb(c.toDataURL("image/jpeg",0.72)); };
+  img.onerror=function(){ URL.revokeObjectURL(url); cb(null); };
+  img.src=url;
+}
+function renderScan(){
+  var q=state.sheets.map(function(sh){
+    return "<div class='sheet-card'><div class='sheet-thumb'>"+
+      (sh.photo? "<img src='"+sh.photo+"' alt='Foto lembar jawaban "+esc(sh.name||"siswa")+"' />"
+               : "<svg width='52' height='52' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.4'><path d='M7 3h7l4 4v14H7z'/><path d='M14 3v4h4'/></svg>")+
+      (sh.verified? "<span class='badge green'>Terverifikasi</span>":"<span class='badge amber'>Belum Diverifikasi</span>")+
+      "</div><div class='sheet-body'><b>"+esc(sh.name||"(Belum ada nama)")+"</b><div class='fn'>"+esc(sh.file||(sh.src==="manual"?"Entri input manual (tanpa foto)":"Foto kamera"))+"</div>"+
+      "<div class='row'><button class='btn navy sm' data-periksa='"+sh.id+"'>✎ Periksa</button>"+
+      "<button class='icon-btn' data-hapus='"+sh.id+"' aria-label='Hapus lembar "+esc(sh.name)+"'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'><path d='M4 7h16M9 7V4h6v3m-8 0l1 13h8l1-13'/></svg></button></div></div></div>";
+  }).join("");
+  document.getElementById("mScan").innerHTML =
+  "<div class='card'><div class='dash-head'><div><h2 class='title'>📷 3. Input &amp; Pemindaian Lembar Jawaban Siswa</h2>"+
+  "<p class='sub'>Unggah foto LJK/lembar jawaban, file PDF scan massal, atau ambil foto langsung menggunakan kamera HP/Laptop.</p></div>"+
+  "<button class='btn' id='sManual'>⌨ Input Manual Tanpa Foto</button></div>"+
+  "<div class='scan-cards'>"+
+    "<button class='scan-card' id='sFoto'><span class='ic'>🖼</span><b>Upload Foto LJK (Massal)</b><span>Pilih satu atau banyak file JPG/PNG sekaligus</span></button>"+
+    "<button class='scan-card' id='sPdf'><span class='ic' style='background:#fdecec'>📄</span><b>Upload Hasil Scan PDF</b><span>Otomatis mengekstrak setiap halaman PDF menjadi lembar siswa</span></button>"+
+    "<button class='scan-card green' id='sCam'><span class='ic'>📸</span><b>Ambil Foto Kamera HP</b><span>Gunakan kamera belakang HP untuk memindai kertas ujian</span></button>"+
+  "</div>"+
+  "<div id='camPanel'></div>"+
+  "<div class='note warn' style='margin-top:16px'><b>Jujur soal “scan”:</b> foto <b>tidak dibaca otomatis</b> oleh aplikasi ini (tidak ada OCR/OMR sungguhan). Foto adalah bukti lembar jawaban — guru membaca foto, memasukkan jawaban di menu <b>Pemeriksaan Otomatis</b>, lalu memverifikasinya. Hanya lembar terverifikasi yang masuk daftar nilai.</div>"+
+  "</div>"+
+  "<div class='card'><div class='dash-head'><div><h2 class='title' style='font-size:19px'>Antrean Lembar Jawaban Terunggah ("+state.sheets.length+")</h2>"+
+  "<p class='sub'>Klik “Periksa” pada setiap lembar untuk memasukkan jawaban dari foto dan memverifikasinya.</p></div>"+
+  "<button class='btn green' id='sProses'>⚙ Proses OCR/OMR Semua</button></div>"+
+  (state.sheets.length? "<div class='queue'>"+q+"</div>" : "<div class='empty'>Antrean masih kosong. Unggah foto, ambil foto kamera, atau gunakan Input Manual.</div>")+
+  "</div>";
+  document.getElementById("sFoto").onclick=function(){ document.getElementById("fileFoto").click(); };
+  document.getElementById("sPdf").onclick=function(){ document.getElementById("filePdf").click(); };
+  document.getElementById("sManual").onclick=function(){ var sh=addSheet("","","",  "manual"); ui.periksaId=sh.id; go("periksa"); toast("Lembar manual dibuat. Isi nama dan jawaban siswa."); };
+  document.getElementById("sCam").onclick=function(){ openCamera(); };
+  document.getElementById("sProses").onclick=function(){
+    if(!state.sheets.length){ toast("Antrean masih kosong — belum ada lembar untuk diproses."); return; }
+    openModal("<h3>Soal tombol “Proses OCR/OMR Semua”</h3><p style='color:var(--muted)'>Aplikasi ini <b>tidak membaca foto secara otomatis</b> — tidak ada mesin OCR/OMR di dalamnya. Yang dilakukan tombol ini hanyalah membuka lembar pertama yang belum diverifikasi di menu Pemeriksaan Otomatis, supaya Anda memasukkan jawaban dari foto dan memverifikasinya satu per satu.</p><div class='actions'><button class='btn' onclick='closeModal()'>Nanti Saja</button><button class='btn green' id='mpGo'>Mulai Periksa Lembar</button></div>");
+    document.getElementById("mpGo").onclick=function(){ closeModal();
+      var first=state.sheets.filter(function(s){return !s.verified;})[0]||state.sheets[0];
+      ui.periksaId=first.id; go("periksa"); };
+  };
+  document.querySelectorAll("[data-periksa]").forEach(function(b){ b.onclick=function(){ ui.periksaId=b.dataset.periksa; go("periksa"); }; });
+  document.querySelectorAll("[data-hapus]").forEach(function(b){ b.onclick=function(){
+    var sh=state.sheets.filter(function(x){return x.id===b.dataset.hapus;})[0];
+    confirmModal("Hapus lembar ini?","Lembar jawaban "+(sh? "“"+sh.name+"”":"ini")+" beserta foto dan jawabannya akan dihapus dari browser ini.","Hapus",function(){
+      state.sheets=state.sheets.filter(function(x){return x.id!==b.dataset.hapus;}); save(); render(); toast("Lembar dihapus."); });
+  }; });
+}
+document.getElementById("fileFoto").addEventListener("change",function(){
+  var files=Array.prototype.slice.call(this.files||[]); this.value="";
+  if(!files.length) return; var done=0;
+  files.forEach(function(f){ compressImage(f,function(data){
+    addSheet(guessName(f.name), f.name, data, "upload"); done++;
+    if(done===files.length){ render(); toast(files.length+" foto LJK ditambahkan ke antrean. Klik Periksa untuk memasukkan jawaban."); }
+  }); });
+});
+document.getElementById("fileCam").addEventListener("change",function(){
+  var f=this.files&&this.files[0]; this.value=""; if(!f) return;
+  compressImage(f,function(data){
+    if(!data){ toast("Foto dari kamera bawaan tidak terbaca. Coba ambil ulang atau unggah dari galeri."); return; }
+    ui.camShot=data;
+    if(document.getElementById("camConfirm")){
+      showCamShot("Foto dari Kamera Bawaan HP. Isi nama siswa, lalu tekan Simpan ke Antrean.");
+    } else {
+      addSheet(guessName(f.name||""), "Foto kamera bawaan HP", data, "kamera");
+      render(); toast("Foto dari kamera bawaan ditambahkan ke Antrean Lembar Jawaban.");
+    }
+  });
+});
+document.getElementById("filePdf").addEventListener("change",function(){
+  var f=this.files&&this.files[0]; this.value=""; if(!f) return;
+  if(!window.pdfjsLib){ toast("Pembaca PDF tidak termuat. Coba lagi saat koneksi internet aktif, atau unggah sebagai foto JPG/PNG."); return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  f.arrayBuffer().then(function(buf){ return pdfjsLib.getDocument({data:buf}).promise; }).then(function(pdf){
+    var chain=Promise.resolve(), count=0;
+    for(var p=1;p<=pdf.numPages;p++){ (function(p){ chain=chain.then(function(){ return pdf.getPage(p).then(function(page){
+      var vp=page.getViewport({scale:1.6}); var c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
+      return page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise.then(function(){
+        addSheet(guessName(f.name)+" - hal. "+p, f.name+" (halaman "+p+")", c.toDataURL("image/jpeg",0.72), "pdf"); count++; });
+    }); }); })(p); }
+    return chain.then(function(){ render(); toast(count+" halaman PDF ditambahkan ke antrean sebagai lembar siswa."); });
+  }).catch(function(){ toast("PDF tidak bisa dibaca. Pastikan file tidak rusak/terkunci, atau unggah sebagai foto."); });
+});
+
+/* ---- Kamera HP (belakang) — rantai fallback: facingMode polos → deviceId kamera belakang → kamera apa saja → Kamera Bawaan HP ---- */
+var CAM_BUILD = "20261130-kamera-fix-2";
+function camSecureOk(){
+  return !!window.isSecureContext || location.protocol==="https:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname||"");
+}
+function camHideErr(){ var e=document.getElementById("camErr"); if(e) e.style.display="none"; }
+function camShowErr(html){
+  var e=document.getElementById("camErr"), m=document.getElementById("camErrMsg");
+  var lb=document.getElementById("camLiveBtns"), v=document.getElementById("camVideo"), msg=document.getElementById("camMsg");
+  if(m) m.innerHTML=html;
+  if(e) e.style.display="";
+  if(lb) lb.style.display="none";
+  if(v) v.style.display="none";
+  if(msg) msg.textContent="Kamera langsung di halaman tidak berhasil dibuka. Pilih cara lain di bawah ini — foto tetap bisa diambil:";
+}
+function camFail(err, kind){
+  stopCamera(true);
+  var name=(err&&err.name)||"";
+  var detail=name? " Detail dari browser: "+name+((err&&err.message)? " — "+err.message:"") : "";
+  var html;
+  if(kind==="insecure" || name==="SecurityError"){
+    html="<b>Kamera tidak bisa dibuka di halaman ini.</b><br>Browser hanya mengizinkan kamera pada halaman yang dibuka lewat koneksi aman (HTTPS). Bila link ini dibuka dari dalam aplikasi lain, buka link-nya di browser HP (Chrome). Sementara itu, pakai tombol <b>Buka Kamera Bawaan HP</b> di bawah — itu cara paling andal di HP."+esc(detail);
+  } else if(name==="NotAllowedError" || name==="PermissionDeniedError"){
+    html="<b>Izin kamera ditolak.</b><br>Ini biasanya terjadi bila link dibuka dari dalam aplikasi lain (tampilan Web di Muse/WhatsApp), sehingga permintaan izin kamera tidak pernah muncul. <b>Tidak perlu izin itu:</b> tekan tombol besar <b>Buka Kamera Bawaan HP</b> di bawah — aplikasi kamera HP langsung terbuka dan foto tetap masuk ke aplikasi ini. Atau buka link ini langsung di Chrome HP (ketuk ⋮ di kanan atas → Buka di Chrome), lalu tekan <b>Coba Lagi</b>."+esc(detail);
+  } else if(name==="NotFoundError" || name==="DevicesNotFoundError" || name==="OverconstrainedError"){
+    html="<b>Kamera belakang tidak ditemukan</b> di perangkat ini, atau browser tidak melaporkannya."+esc(detail)+"<br>Tekan <b>Coba Lagi</b> untuk mencoba kamera lain yang tersedia, atau pakai <b>Kamera Bawaan HP</b> di bawah ini.";
+  } else if(name==="NotReadableError" || name==="TrackStartError" || name==="AbortError"){
+    html="<b>Kamera sedang dipakai aplikasi lain</b> atau gagal dimulai."+esc(detail)+"<br>Tutup aplikasi lain yang memakai kamera, lalu tekan <b>Coba Lagi</b> — atau pakai <b>Kamera Bawaan HP</b>.";
+  } else if(kind==="unsupported"){
+    html="<b>Browser ini tidak mendukung kamera langsung di dalam halaman.</b><br>Pakai tombol <b>Buka Kamera Bawaan HP</b> di bawah ini (membuka aplikasi kamera HP Anda), atau <b>Upload Foto LJK</b> dari galeri.";
+  } else {
+    html="<b>Kamera tidak bisa dibuka.</b>"+esc(detail)+"<br>Tekan <b>Coba Lagi</b>, atau pakai <b>Kamera Bawaan HP</b> di bawah ini.";
+  }
+  camShowErr(html);
+}
+function closeCamPanel(){ stopCamera(); var p=document.getElementById("camPanel"); if(p) p.innerHTML=""; }
+function openNativeCamera(){
+  stopCamera();
+  var inp=document.getElementById("fileCam");
+  if(inp){ inp.click(); }
+  else { toast("Kamera bawaan tidak tersedia di halaman ini — gunakan Upload Foto LJK."); }
+}
+function showCamShot(msgText){
+  var img=document.getElementById("camShot"), video=document.getElementById("camVideo");
+  if(img){ img.src=ui.camShot; img.style.display=""; }
+  if(video) video.style.display="none";
+  camHideErr();
+  var ch=document.getElementById("camChoice"); if(ch) ch.style.display="none";
+  var lb=document.getElementById("camLiveBtns"); if(lb) lb.style.display="none";
+  var cf=document.getElementById("camConfirm"); if(cf) cf.style.display="";
+  var msg=document.getElementById("camMsg"); if(msg&&msgText) msg.textContent=msgText;
+}
+function startLiveCamera(){
+  var ch=document.getElementById("camChoice"); if(ch) ch.style.display="none";
+  camHideErr();
+  var v=document.getElementById("camVideo"); if(v) v.style.display="";
+  var lb=document.getElementById("camLiveBtns"); if(lb) lb.style.display="flex";
+  startCamera();
+}
+function openCamera(){
+  var panel=document.getElementById("camPanel"); if(!panel){ go("scan"); return; }
+  stopCamera(); ui.camShot=null; ui.camFacing="environment";
+  panel.innerHTML="<div class='card' style='margin:18px 0 0;background:#f8fdfc'>"+
+    "<h2 class='title' style='font-size:18px'>📸 Kamera — Ambil Foto LJK</h2>"+
+    "<p class='sub' id='camMsg'>Pilih cara mengambil foto lembar jawaban di bawah ini.</p>"+
+    "<div class='note warn' style='margin:0 0 14px'><b>Penting:</b> bila link dibuka dari dalam aplikasi lain (misalnya tampilan Web di Muse/WhatsApp), izin kamera sering ditolak. Buka link ini langsung di Chrome HP: ketuk <b>⋮</b> di kanan atas → <b>Buka di Chrome</b> — atau pakai <b>Kamera Bawaan HP</b> di bawah, itu tetap bisa.</div>"+
+    (camSecureOk()? "" : "<div class='note warn' style='margin:0 0 12px'><b>Peringatan koneksi:</b> halaman ini tidak dibuka lewat HTTPS, jadi browser memblokir kamera langsung di dalam halaman. Gunakan tombol <b>Kamera Bawaan HP</b> di bawah, atau buka link aplikasi ini di browser HP lewat HTTPS.</div>")+
+    "<div id='camChoice'>"+
+      "<button class='btn green' id='camNativeFirst' style='display:flex;width:100%;flex-direction:column;gap:2px;padding:16px;font-size:17px;margin-bottom:12px'>📱 Buka Kamera Bawaan HP<small style='font-weight:600;font-size:13px;opacity:.92'>Paling andal — membuka aplikasi kamera HP langsung, tanpa perlu izin kamera di browser.</small></button>"+
+      "<button class='btn navy' id='camLiveStart' style='display:flex;width:100%;flex-direction:column;gap:2px;padding:16px;font-size:17px'>🎥 Buka Kamera Live di Aplikasi<small style='font-weight:600;font-size:13px;opacity:.92'>Pratinjau langsung di halaman ini — butuh izin kamera dari browser, sering ditolak bila dibuka dari dalam aplikasi lain.</small></button>"+
+      "<div style='margin-top:12px'><button class='btn soft-red' id='camCancel0'>Tutup</button></div>"+
+    "</div>"+
+    "<video id='camVideo' autoplay playsinline muted style='display:none'></video>"+
+    "<img class='shot' id='camShot' alt='Hasil foto LJK' style='display:none' />"+
+    "<div id='camLiveBtns' style='display:none;gap:10px;flex-wrap:wrap;margin-top:14px'>"+
+      "<button class='btn green' id='camSnap' style='flex:1'>📷 Ambil Foto</button>"+
+      "<button class='btn' id='camFlip'>🔄 Ganti Kamera</button>"+
+      "<button class='btn' id='camNative'>📱 Kamera Bawaan HP</button>"+
+      "<button class='btn soft-red' id='camCancel'>Batal / Tutup</button></div>"+
+    "<div id='camErr' style='display:none;margin-top:14px;border:1.5px solid #f0bcbc;background:#fdf2f2;border-radius:12px;padding:14px'>"+
+      "<p id='camErrMsg' style='margin:0 0 12px;font-size:14px;line-height:1.55'></p>"+
+      "<button class='btn green' id='camNative2' style='display:flex;width:100%;flex-direction:column;gap:2px;padding:15px;font-size:16.5px;margin-bottom:10px'>📱 Buka Kamera Bawaan HP<small style='font-weight:600;font-size:13px;opacity:.92'>Tetap bisa dipakai — foto masuk ke layar konfirmasi di aplikasi ini.</small></button>"+
+      "<div style='display:flex;gap:10px;flex-wrap:wrap'>"+
+      "<button class='btn' id='camRetry' style='flex:1'>↻ Coba Lagi Kamera Live</button>"+
+      "<button class='btn' id='camUpload2'>🖼 Upload Foto LJK</button>"+
+      "<button class='btn soft-red' id='camClose2'>Tutup</button></div>"+
+      "<p style='margin:12px 0 0;font-size:13.5px;line-height:1.55;color:var(--ink2)'><b>Mau membuka link ini di Chrome?</b> Alamat lengkapnya adalah link yang dibagikan kepada Anda (di chat/pesan ini). Salin alamat itu dari sana, buka aplikasi <b>Chrome</b> di HP, lalu tempel di kolom alamat Chrome. Atau dari halaman ini: ketuk <b>⋮</b> di kanan atas → <b>Buka di Chrome</b>.</p></div>"+
+    "<div id='camConfirm' style='display:none;margin-top:14px'>"+
+      "<div class='field' style='margin-bottom:12px'><label class='flabel' for='camName'>Nama Siswa pada Foto Ini</label>"+
+      "<input id='camName' type='text' placeholder='cth: Aisyah Putri' /></div>"+
+      "<div style='display:flex;gap:10px;flex-wrap:wrap'>"+
+      "<button class='btn green' id='camSave' style='flex:1'>✔ Simpan ke Antrean</button>"+
+      "<button class='btn' id='camRetake'>Ambil Ulang</button>"+
+      "<button class='btn' id='camNative3'>📱 Ulangi via Kamera Bawaan</button>"+
+      "<button class='btn soft-red' id='camDiscard'>Buang Foto</button></div></div></div>";
+  document.getElementById("camNativeFirst").onclick=openNativeCamera;
+  document.getElementById("camLiveStart").onclick=startLiveCamera;
+  document.getElementById("camCancel0").onclick=closeCamPanel;
+  document.getElementById("camSnap").onclick=capturePhoto;
+  document.getElementById("camFlip").onclick=function(){ ui.camFacing = ui.camFacing==="environment" ? "user" : "environment"; startCamera(); };
+  document.getElementById("camNative").onclick=openNativeCamera;
+  document.getElementById("camNative2").onclick=openNativeCamera;
+  document.getElementById("camNative3").onclick=openNativeCamera;
+  document.getElementById("camRetry").onclick=function(){ startLiveCamera(); };
+  document.getElementById("camUpload2").onclick=function(){ document.getElementById("fileFoto").click(); };
+  document.getElementById("camCancel").onclick=closeCamPanel;
+  document.getElementById("camClose2").onclick=closeCamPanel;
+  document.getElementById("camDiscard").onclick=closeCamPanel;
+  document.getElementById("camRetake").onclick=function(){ ui.camShot=null;
+    var img=document.getElementById("camShot"); if(img) img.style.display="none";
+    document.getElementById("camConfirm").style.display="none"; startLiveCamera(); };
+  document.getElementById("camSave").onclick=function(){
+    if(!ui.camShot){ toast("Belum ada foto. Ambil foto dulu."); return; }
+    var nm=document.getElementById("camName").value.trim();
+    addSheet(nm, "Foto kamera HP", ui.camShot, "kamera");
+    closeCamPanel(); render();
+    toast("Foto tersimpan ke Antrean Lembar Jawaban. Klik Periksa untuk memasukkan jawaban"+(nm? " "+nm:"")+".");
+  };
+  panel.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function gum(constraints){ return navigator.mediaDevices.getUserMedia(constraints); }
+function findRearCameraId(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return Promise.resolve(null);
+  return navigator.mediaDevices.enumerateDevices().then(function(devs){
+    for(var i=0;i<devs.length;i++){
+      if(devs[i].kind!=="videoinput") continue;
+      var lbl=(devs[i].label||"").toLowerCase();
+      if(lbl.indexOf("back")>=0 || lbl.indexOf("rear")>=0 || lbl.indexOf("belakang")>=0 || lbl.indexOf("environment")>=0) return devs[i].deviceId;
+    }
+    return null;
+  }).catch(function(){ return null; });
+}
+function startCamera(){
+  var msg=document.getElementById("camMsg"), video=document.getElementById("camVideo");
+  if(!video) return;
+  camHideErr();
+  var cf=document.getElementById("camConfirm"); if(cf) cf.style.display="none";
+  var lb=document.getElementById("camLiveBtns"); if(lb) lb.style.display="flex";
+  var img=document.getElementById("camShot"); if(img) img.style.display="none";
+  video.style.display="";
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ camFail(null,"unsupported"); return; }
+  if(!camSecureOk()){ camFail(null,"insecure"); return; }
+  stopCamera(true);
+  var want=ui.camFacing||"environment";
+  if(msg) msg.textContent = want==="environment" ? "Membuka kamera belakang… izinkan akses kamera bila diminta." : "Membuka kamera depan… izinkan akses kamera bila diminta.";
+  function onStream(stream){
+    ui.camStream=stream; video.srcObject=stream;
+    var pr=video.play(); if(pr && pr.catch) pr.catch(function(){});
+    var facing=want, lbl="";
+    try{ var tr=stream.getVideoTracks()[0]; if(tr){ lbl=tr.label||""; var st=(tr.getSettings? tr.getSettings():null); if(st && st.facingMode) facing=st.facingMode; } }catch(e){}
+    if(msg) msg.textContent=(facing==="user" ? "Kamera depan aktif" : "Kamera belakang aktif")+(lbl? " — "+lbl : "")+". Posisikan LJK memenuhi layar, lalu tekan Ambil Foto. Bila pratinjau tidak muncul, pakai tombol Kamera Bawaan HP.";
+  }
+  function anyCamera(prevErr){
+    /* (c) kamera apa saja yang tersedia */
+    gum({ video:true, audio:false }).then(onStream, function(e){ camFail(e||prevErr); });
+  }
+  /* (a) facingMode polos TANPA exact — exact membuat banyak HP Android langsung gagal (OverconstrainedError) */
+  gum({ video:{ facingMode: want }, audio:false }).then(onStream, function(e1){
+    if(want!=="environment"){ anyCamera(e1); return; }
+    if(msg) msg.textContent="Kamera belakang belum terbuka — mencari kamera belakang dari daftar perangkat…";
+    /* (b) cari kamera belakang lewat enumerateDevices, lalu buka dengan deviceId exact */
+    findRearCameraId().then(function(id){
+      if(!id){ anyCamera(e1); return; }
+      gum({ video:{ deviceId:{ exact:id } }, audio:false }).then(onStream, function(){ anyCamera(e1); });
+    });
+  });
+}
+function stopCamera(keep){
+  if(ui.camStream){ ui.camStream.getTracks().forEach(function(t){ t.stop(); }); ui.camStream=null; }
+  var v=document.getElementById("camVideo"); if(v && !keep){ try{ v.srcObject=null; }catch(e){} }
+}
+function capturePhoto(){
+  var video=document.getElementById("camVideo");
+  if(!video || !ui.camStream || !video.videoWidth){
+    toast("Pratinjau kamera belum jalan — membuka Kamera Bawaan HP sebagai gantinya.");
+    openNativeCamera(); return;
+  }
+  var max=1200, sc=Math.min(1, max/Math.max(video.videoWidth,video.videoHeight));
+  var c=document.createElement("canvas"); c.width=Math.round(video.videoWidth*sc); c.height=Math.round(video.videoHeight*sc);
+  c.getContext("2d").drawImage(video,0,0,c.width,c.height);
+  ui.camShot=c.toDataURL("image/jpeg",0.75); stopCamera(true);
+  showCamShot("Periksa hasil foto. Isi nama siswa, lalu Simpan ke Antrean.");
+}
+
+/* ================= 5. Pemeriksaan Otomatis ================= */
+function renderPeriksa(){
+  var mount=document.getElementById("mPeriksa");
+  if(!state.sheets.length){
+    mount.innerHTML="<div class='card'><h2 class='title'>✎ 4 &amp; 5. Pemeriksaan Otomatis &amp; Koreksi Manual</h2>"+
+    "<div class='empty'>Belum ada lembar jawaban. Tambahkan dulu lewat menu <b>Scan Jawaban Siswa</b> (upload foto, kamera, atau input manual).</div></div>"; return;
+  }
+  if(!ui.periksaId || !state.sheets.some(function(s){return s.id===ui.periksaId;})) ui.periksaId=state.sheets[0].id;
+  var sh=state.sheets.filter(function(s){return s.id===ui.periksaId;})[0]; syncSheet(sh);
+  var L=letters();
+  var opts=state.sheets.map(function(s){ return "<option value='"+s.id+"' "+(s.id===sh.id?"selected":"")+">"+(s.verified?"✔ ":"")+esc(s.name||"(Tanpa nama)")+" ("+esc(s.kelas)+")</option>"; }).join("");
+  var ansCells="";
+  for(var i=0;i<state.key.pgCount;i++){ (function(i){
+    var k=state.key.pg[i], a=(sh.answers[i]||"").toUpperCase();
+    var stCls = !a? "empty" : (k&&a===k.answer? "ok":"bad");
+    var stTxt = !a? "– Kosong" : (k&&a===k.answer? "✔ Benar":"✘ Salah");
+    var selOpts="<option value=''>— Kosong —</option>"+L.map(function(x){return "<option "+(a===x?"selected":"")+">"+x+"</option>";}).join("");
+    ansCells+="<div class='ans-cell "+(stCls==="empty"?"":stCls)+"'><div class='top'><span>#"+(i+1)+"</span><span>Kunci: "+(k? esc(k.answer||"—"):"—")+"</span></div>"+
+      "<select data-ans='"+i+"'>"+selOpts+"</select><div class='st "+stCls+"'>"+stTxt+"</div></div>";
+  })(i); }
+  var esHtml=state.key.essays.map(function(e,i){
+    return "<div style='border:1px solid var(--line);border-radius:12px;padding:15px;background:#f8fdfc;margin-bottom:12px'>"+
+    "<div style='display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap'><b>SOAL ESSAY #"+(i+1)+" (SKOR MAKS: "+e.max+")</b>"+
+    "<span style='display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px'>Skor Akhir Guru: <input type='number' min='0' max='"+e.max+"' step='0.5' value='"+(sh.essayScores[i]||0)+"' data-esscore='"+i+"' style='width:84px;border:1.6px solid var(--green);border-radius:9px;padding:8px;text-align:center' /></span></div>"+
+    "<div style='background:#fff;border:1px solid var(--line2);border-radius:9px;padding:11px 13px;margin-top:11px;font-size:14px'><b>Pedoman / Kunci:</b><br>"+esc(e.rubric||"(belum diisi di menu Kunci Jawaban)")+"</div>"+
+    "</div>";
+  }).join("");
+  var sc=scoreSheet(sh);
+  mount.innerHTML=
+  "<div class='card'><div class='dash-head'><div><h2 class='title'>✎ 4 &amp; 5. Pemeriksaan Otomatis &amp; Koreksi Manual</h2>"+
+  "<p class='sub'>Periksa foto lembar, masukkan/koreksi jawaban siswa, serta konfirmasi skor Essay.</p></div>"+
+  "<select id='pPick' style='border:1.5px solid var(--line);border-radius:10px;padding:10px 13px;max-width:320px;width:100%'>"+opts+"</select></div></div>"+
+  "<div class='periksa-grid'>"+
+    "<div class='card'><div class='dash-head'><b>Pratinjau Lembar Kertas</b>"+(sh.verified? "<span class='badge green'>Sudah Diverifikasi Guru</span>":"<span class='badge amber'>Belum Diverifikasi</span>")+"</div>"+
+    "<div class='preview-box'>"+(sh.photo? "<img src='"+sh.photo+"' alt='Foto lembar jawaban "+esc(sh.name)+"' />"
+      : "<div><div style='font-size:44px'>📄</div><div>Entri Input Manual (Tanpa Lampiran Foto)</div></div>")+"</div>"+
+    "<p class='sub' style='margin-top:10px'>Foto di atas adalah bukti lembar asli. Aplikasi tidak membaca foto ini secara otomatis — bacalah, lalu masukkan jawabannya di panel kanan.</p></div>"+
+    "<div>"+
+      "<div class='card'><b style='font-size:16.5px'>Identitas Peserta Didik (Dapat Dikoreksi)</b><div class='form-grid' style='grid-template-columns:1.4fr 1fr 1fr;margin-top:13px'>"+
+      "<div class='field'><label class='flabel'>Nama Siswa</label><input id='pNama' value='"+esc(sh.name)+"' /></div>"+
+      "<div class='field'><label class='flabel'>No. Peserta / Absen</label><input id='pNo' value='"+esc(sh.no)+"' placeholder='001' /></div>"+
+      "<div class='field'><label class='flabel'>Kelas</label><input id='pKelas' value='"+esc(sh.kelas)+"' /></div></div></div>"+
+      "<div class='card'><div class='dash-head'><b style='font-size:16.5px'>Hasil Pembacaan Pilihan Ganda</b><span><span class='badge green'>Benar</span> <span class='badge red'>Salah</span> <span class='badge amber'>Kosong/Ganda/Ragu</span></span></div>"+
+      (state.key.pgCount? "<div class='ans-grid'>"+ansCells+"</div>" : "<div class='empty'>Kunci soal PG belum dibuat. Buat dulu di menu <b>Kunci Jawaban</b>.</div>")+"</div>"+
+      "<div class='card'><b style='font-size:16.5px'>Pemeriksaan Jawaban Essay (Wajib Konfirmasi Guru)</b>"+
+      "<div class='field' style='margin:12px 0'><label class='flabel'>Transkrip Jawaban Essay Siswa (ketik ulang dari foto bila perlu)</label>"+
+      "<textarea id='pEsText' rows='3' placeholder='Tuliskan jawaban essay siswa di sini…'>"+esc(sh.essayText||"")+"</textarea></div>"+
+      (state.key.essayCount? esHtml : "<div class='empty'>Tidak ada soal essay pada kunci jawaban ini.</div>")+"</div>"+
+      "<div class='card' style='display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between'>"+
+      "<div style='font-size:15px'>Nilai sementara: <b style='font-size:20px'>"+fmt(sc.nilai)+"</b> <span style='color:var(--muted)'>(Benar "+sc.benar+" · Salah "+sc.salah+" · Kosong "+sc.kosong+" · Essay "+sc.essay+")</span></div>"+
+      "<div style='display:flex;gap:10px;flex-wrap:wrap'>"+
+      "<button class='btn' id='pVerify'>"+(sh.verified? "Batalkan Verifikasi":"✔ Tandai Terverifikasi")+"</button>"+
+      "<button class='btn green' id='pSave'>💾 Simpan Hasil Pemeriksaan</button></div></div>"+
+    "</div></div>";
+  document.getElementById("pPick").onchange=function(){ readPeriksa(sh); ui.periksaId=this.value; render(); };
+  function readPeriksa(s){
+    s.name=document.getElementById("pNama").value.trim(); s.no=document.getElementById("pNo").value.trim();
+    var kl=document.getElementById("pKelas").value.trim(); if(kl!==s.kelas){ s.kelas=kl; s.kelasManual=true; }
+    s.essayText=document.getElementById("pEsText").value;
+    document.querySelectorAll("[data-ans]").forEach(function(sel){ s.answers[+sel.dataset.ans]=sel.value; });
+    document.querySelectorAll("[data-esscore]").forEach(function(inp){ var i=+inp.dataset.esscore;
+      var mx=state.key.essays[i]? parseFloat(state.key.essays[i].max)||0:0;
+      s.essayScores[i]=Math.max(0,Math.min(mx, parseFloat(inp.value)||0)); });
+  }
+  document.querySelectorAll("[data-ans]").forEach(function(sel){ sel.onchange=function(){ readPeriksa(sh); save(); renderPeriksa(); }; });
+  document.querySelectorAll("[data-esscore]").forEach(function(inp){ inp.onchange=function(){ readPeriksa(sh); save(); renderPeriksa(); }; });
+  document.getElementById("pVerify").onclick=function(){ readPeriksa(sh);
+    if(!sh.verified && !sh.name){ toast("Isi dulu nama siswa sebelum verifikasi."); return; }
+    sh.verified=!sh.verified; save(); render(); toast(sh.verified? "Lembar "+sh.name+" terverifikasi dan masuk Hasil Nilai." : "Verifikasi dibatalkan."); };
+  document.getElementById("pSave").onclick=function(){ readPeriksa(sh); save(); render(); toast("Hasil pemeriksaan "+(sh.name||"siswa")+" tersimpan."); };
+}
+
+/* ================= 6. Hasil Nilai ================= */
+function renderHasil(){
+  var st=stats();
+  var rows=st.list.slice();
+  var q=ui.hasilQ.toLowerCase();
+  if(q) rows=rows.filter(function(x){ return x.sh.name.toLowerCase().indexOf(q)>=0 || x.sh.kelas.toLowerCase().indexOf(q)>=0; });
+  if(ui.hasilSort==="nama") rows.sort(function(a,b){ return a.sh.name.localeCompare(b.sh.name); });
+  if(ui.hasilSort==="tinggi") rows.sort(function(a,b){ return b.sc.nilai-a.sc.nilai; });
+  if(ui.hasilSort==="rendah") rows.sort(function(a,b){ return a.sc.nilai-b.sc.nilai; });
+  var trs=rows.map(function(x,i){
+    var tuntas=x.sc.nilai>=state.key.kktp;
+    return "<tr><td data-label='No'>"+(i+1)+"</td><td data-label='Nama Siswa'><b>"+esc(x.sh.name)+"</b></td><td data-label='Kelas'>"+esc(x.sh.kelas)+"</td>"+
+    "<td data-label='Benar'><span class='num-b'>"+x.sc.benar+"</span></td><td data-label='Salah'><span class='num-s'>"+x.sc.salah+"</span></td>"+
+    "<td data-label='Kosong'>"+x.sc.kosong+"</td><td data-label='Skor Essay'>"+x.sc.essay+"</td>"+
+    "<td data-label='Nilai'><b style='font-size:16px'>"+fmt(x.sc.nilai)+"</b></td>"+
+    "<td data-label='Status'><span class='badge "+(tuntas?"green":"red")+"'>"+(tuntas?"Tuntas":"Belum Tuntas")+"</span></td>"+
+    "<td data-label='Aksi'><button class='btn sm' data-detail='"+x.sh.id+"'>Detail</button></td></tr>";
+  }).join("");
+  document.getElementById("mHasil").innerHTML=
+  "<div class='card'><div class='dash-head'><div><h2 class='title'>☰ 7. Daftar Hasil Nilai Siswa</h2>"+
+  "<p class='sub'>Hanya menampilkan lembar jawaban yang telah diverifikasi oleh guru.</p></div>"+
+  "<div class='toolbar'><div class='grow'><input id='hQ' type='search' placeholder='🔍 Cari nama / kelas…' value='"+esc(ui.hasilQ)+"' /></div>"+
+  "<div class='w-sel'><select id='hSort'><option value='nama' "+(ui.hasilSort==="nama"?"selected":"")+">Urut: Nama (A–Z)</option><option value='tinggi' "+(ui.hasilSort==="tinggi"?"selected":"")+">Urut: Nilai Tertinggi</option><option value='rendah' "+(ui.hasilSort==="rendah"?"selected":"")+">Urut: Nilai Terendah</option></select></div></div></div>"+
+  (rows.length? "<div class='table-wrap'><table class='rtable'><thead><tr><th>No</th><th>Nama Siswa</th><th>Kelas</th><th>Benar</th><th>Salah</th><th>Kosong</th><th>Skor Essay</th><th>Nilai</th><th>Status</th><th>Aksi</th></tr></thead><tbody>"+trs+"</tbody></table></div>"
+    : "<div class='empty'>"+(st.n? "Tidak ada siswa yang cocok dengan pencarian." : "Belum ada lembar terverifikasi. Periksa dan verifikasi lembar di menu <b>Pemeriksaan Otomatis</b>.")+"</div>")+
+  "</div>";
+  document.getElementById("hQ").oninput=function(){ ui.hasilQ=this.value; var pos=this.selectionStart; renderHasil();
+    var el=document.getElementById("hQ"); el.focus(); try{ el.setSelectionRange(pos,pos); }catch(e){} };
+  document.getElementById("hSort").onchange=function(){ ui.hasilSort=this.value; renderHasil(); };
+  document.querySelectorAll("[data-detail]").forEach(function(b){ b.onclick=function(){ showDetail(b.dataset.detail); }; });
+}
+function showDetail(id){
+  var sh=state.sheets.filter(function(s){return s.id===id;})[0]; if(!sh) return;
+  var sc=scoreSheet(sh);
+  var rows="";
+  for(var i=0;i<state.key.pgCount;i++){ var k=state.key.pg[i], a=(sh.answers[i]||"").toUpperCase();
+    var res=!a? "<span class='badge amber'>Kosong</span>" : (k&&a===k.answer? "<span class='badge green'>Benar</span>":"<span class='badge red'>Salah</span>");
+    rows+="<tr><td>"+(i+1)+"</td><td>"+esc(k? k.answer||"—":"—")+"</td><td>"+esc(a||"—")+"</td><td>"+res+"</td></tr>"; }
+  var esRows=state.key.essays.map(function(e,i){ return "<tr><td>Essay "+(i+1)+"</td><td>"+e.max+"</td><td>"+(sh.essayScores[i]||0)+"</td><td>—</td></tr>"; }).join("");
+  openModal("<h3>Detail Nilai — "+esc(sh.name)+"</h3>"+
+  "<p style='color:var(--muted);margin-top:0'>"+esc(sh.kelas)+" · Nilai akhir <b style='color:var(--ink)'>"+fmt(sc.nilai)+"</b> · "+(sc.nilai>=state.key.kktp? "Tuntas":"Belum Tuntas")+" (KKTP "+state.key.kktp+")</p>"+
+  "<div class='table-wrap'><table class='ptable'><thead><tr><th>No. Soal</th><th>Kunci</th><th>Jawaban Siswa</th><th>Hasil</th></tr></thead><tbody>"+rows+esRows+"</tbody></table></div>"+
+  (sh.essayText? "<p style='font-size:14px'><b>Transkrip essay:</b> "+esc(sh.essayText)+"</p>":"")+
+  "<div class='actions'><button class='btn' onclick='closeModal()'>Tutup</button></div>");
+}
+
+/* ================= 7. Analisis Soal ================= */
+function renderAnalisis(){
+  var st=stats(), n=st.n, mount=document.getElementById("mAnalisis");
+  var head="<div class='card'><h2 class='title'>🔍 8. Analisis Butir Soal &amp; Rekomendasi Pembelajaran</h2>"+
+  "<p class='sub'>Evaluasi tingkat kesukaran setiap butir soal serta daftar siswa yang memerlukan program remedial atau pengayaan.</p>";
+  if(!n || !state.key.pgCount){ mount.innerHTML=head+"<div class='empty'>Analisis butir soal membutuhkan kunci PG dan minimal 1 lembar terverifikasi.</div></div>"; return; }
+  var items=[];
+  for(var i=0;i<state.key.pgCount;i++){ (function(i){
+    var benar=0; st.list.forEach(function(x){ if((x.sh.answers[i]||"").toUpperCase()===state.key.pg[i].answer && state.key.pg[i].answer) benar++; });
+    var pct=n? Math.round(benar/n*100):0;
+    items.push({i:i, benar:benar, salah:n-benar, pct:pct, kat: pct>=70? "Mudah" : pct>=31? "Sedang":"Sukar"});
+  })(i); }
+  var mudah=items.slice().sort(function(a,b){return b.pct-a.pct;})[0];
+  var sulit=items.slice().sort(function(a,b){return a.pct-b.pct;})[0];
+  var trs=items.map(function(it){
+    return "<tr><td data-label='No. Soal'><b>Soal #"+(it.i+1)+"</b></td><td data-label='Kunci'><b style='color:var(--green-d)'>"+esc(state.key.pg[it.i].answer||"—")+"</b></td>"+
+    "<td data-label='Jml Benar'><span class='num-b'>"+it.benar+"</span></td><td data-label='Jml Salah'><span class='num-s'>"+it.salah+"</span></td>"+
+    "<td data-label='% Benar'><b>"+it.pct+"%</b></td><td data-label='% Salah'>"+(100-it.pct)+"%</td>"+
+    "<td data-label='Kategori'><span class='badge "+(it.kat==="Mudah"?"green":it.kat==="Sedang"?"sky":"red")+"'>"+it.kat+"</span></td></tr>";
+  }).join("");
+  var remedial=st.list.filter(function(x){return x.sc.nilai<state.key.kktp;});
+  var pengayaan=st.list.filter(function(x){return x.sc.nilai>=state.key.kktp;});
+  mount.innerHTML=head+
+  "<div class='grid cols-2'>"+
+    "<div style='background:#ecfdf9;border:1px solid #99f6e4;border-radius:13px;padding:18px'><span class='badge green'>Soal Paling Mudah</span><div style='font-size:24px;font-weight:800;margin-top:9px'>Soal Nomor "+(mudah.i+1)+"</div><div style='color:var(--muted)'>Dijawab benar oleh "+mudah.pct+"% siswa ("+mudah.benar+" dari "+n+")</div></div>"+
+    "<div style='background:#fdf1f1;border:1px solid #f3c8c8;border-radius:13px;padding:18px'><span class='badge red'>Soal Paling Sulit</span><div style='font-size:24px;font-weight:800;margin-top:9px'>Soal Nomor "+(sulit.i+1)+"</div><div style='color:var(--muted)'>Hanya dijawab benar oleh "+sulit.pct+"% siswa ("+sulit.salah+" siswa salah/kosong)</div></div>"+
+  "</div></div>"+
+  "<div class='card'><b style='font-size:16.5px'>Rincian Analisis Butir Soal Pilihan Ganda</b>"+
+  "<div class='table-wrap' style='margin-top:13px'><table class='rtable'><thead><tr><th>No. Soal</th><th>Kunci</th><th>Jml Benar</th><th>Jml Salah</th><th>% Benar</th><th>% Salah</th><th>Kategori Kesukaran</th></tr></thead><tbody>"+trs+"</tbody></table></div></div>"+
+  "<div class='grid cols-2'>"+
+    "<div class='card' style='margin-bottom:0'><b style='font-size:16.5px;color:#b4232a'>🩺 Rekomendasi Program Remedial</b>"+
+    "<p class='sub'>Siswa dengan nilai di bawah KKTP (<b>"+state.key.kktp+"</b>) disarankan mengikuti pembelajaran ulang pada indikator soal tersulit (Soal Nomor "+(sulit.i+1)+").</p>"+
+    "<div class='chips'>"+(remedial.length? remedial.map(function(x){return "<span class='chip'>"+esc(x.sh.name)+" ("+fmt(x.sc.nilai)+")</span>";}).join("") : "<span style='color:var(--muted)'>Tidak ada siswa remedial. Semua tuntas!</span>")+"</div></div>"+
+    "<div class='card' style='margin-bottom:0'><b style='font-size:16.5px;color:var(--green-d)'>🚀 Rekomendasi Program Pengayaan</b>"+
+    "<p class='sub'>Siswa yang telah mencapai/melampaui KKTP (<b>"+state.key.kktp+"</b>) dapat diberikan soal HOTS atau proyek pendalaman.</p>"+
+    "<div class='chips'>"+(pengayaan.length? pengayaan.map(function(x){return "<span class='chip g'>"+esc(x.sh.name)+" ("+fmt(x.sc.nilai)+")</span>";}).join("") : "<span style='color:var(--muted)'>Belum ada siswa yang tuntas.</span>")+"</div></div>"+
+  "</div>";
+}
+
+/* ================= 8. Laporan & Ekspor ================= */
+function reportHead(subtitle){
+  var ex=state.exam;
+  return "<div class='kop'><div class='sch'>"+esc(ex.sekolah)+"</div><div class='ttl'>"+esc(subtitle)+" ("+esc(ex.jenis)+")</div></div>"+
+  "<div class='meta-grid'><span>Mata Pelajaran: <b>"+esc(ex.mapel)+"</b></span><span>Kelas/Fase: <b>"+esc(ex.kelas)+"</b></span>"+
+  "<span>Semester/Thn: <b>"+esc(ex.semester)+" / "+esc(ex.tahun)+"</b></span><span>KKTP: <b>"+state.key.kktp+"</b></span></div>";
+}
+function signBlock(){
+  var ex=state.exam;
+  return "<div class='sign-flex'>"+
+  "<div class='sign-box'>Mengetahui,<br>Kepala Sekolah<div class='nm'>"+esc(ex.kepsek)+"</div></div>"+
+  "<div class='sign-box'>Guru Kelas / Mata Pelajaran<div class='nm'>"+esc(ex.guru)+"</div></div></div>";
+}
+function nilaiTableHTML(){
+  var st=stats();
+  var rows=st.list.slice().sort(function(a,b){return a.sh.name.localeCompare(b.sh.name);}).map(function(x,i){
+    return "<tr><td>"+(i+1)+"</td><td>"+esc(x.sh.name)+"</td><td>"+esc(x.sh.kelas)+"</td><td>"+x.sc.benar+"</td><td>"+x.sc.salah+"</td><td>"+x.sc.kosong+"</td><td>"+x.sc.essay+"</td><td><b>"+fmt(x.sc.nilai)+"</b></td><td>"+(x.sc.nilai>=state.key.kktp?"Tuntas":"Belum Tuntas")+"</td></tr>";
+  }).join("");
+  return "<b>DAFTAR REKAPITULASI NILAI PESERTA DIDIK</b><table class='ptable' style='margin-top:10px'><thead><tr><th>No</th><th>Nama Siswa</th><th>Kelas</th><th>Benar PG</th><th>Salah PG</th><th>Kosong</th><th>Skor Essay</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead><tbody>"+
+    (rows||"<tr><td colspan='9'>Belum ada lembar terverifikasi.</td></tr>")+"</tbody></table>"+
+    "<p style='font-size:13.5px'>Jumlah diperiksa: "+st.n+" siswa · Tuntas: "+st.tuntas+" · Belum tuntas: "+st.belum+" · Rata-rata kelas: "+(st.n? fmt(st.avg):"—")+"</p>";
+}
+function analisisHTML(){
+  var st=stats(), n=st.n; if(!n||!state.key.pgCount) return "<p>Belum ada data analisis (butuh kunci PG dan lembar terverifikasi).</p>";
+  var rows="";
+  for(var i=0;i<state.key.pgCount;i++){ var benar=0;
+    st.list.forEach(function(x){ if(state.key.pg[i].answer && (x.sh.answers[i]||"").toUpperCase()===state.key.pg[i].answer) benar++; });
+    var pct=Math.round(benar/n*100);
+    rows+="<tr><td>Soal #"+(i+1)+"</td><td>"+esc(state.key.pg[i].answer||"—")+"</td><td>"+benar+"</td><td>"+(n-benar)+"</td><td>"+pct+"%</td><td>"+(pct>=70?"Mudah":pct>=31?"Sedang":"Sukar")+"</td></tr>"; }
+  var rem=st.list.filter(function(x){return x.sc.nilai<state.key.kktp;}).map(function(x){return esc(x.sh.name)+" ("+fmt(x.sc.nilai)+")";}).join(", ")||"Tidak ada";
+  var peng=st.list.filter(function(x){return x.sc.nilai>=state.key.kktp;}).map(function(x){return esc(x.sh.name)+" ("+fmt(x.sc.nilai)+")";}).join(", ")||"Tidak ada";
+  return "<b>ANALISIS BUTIR SOAL PILIHAN GANDA</b><table class='ptable' style='margin-top:10px'><thead><tr><th>No. Soal</th><th>Kunci</th><th>Jml Benar</th><th>Jml Salah</th><th>% Benar</th><th>Kesukaran</th></tr></thead><tbody>"+rows+"</tbody></table>"+
+  "<p style='font-size:13.5px'><b>Remedial:</b> "+rem+"<br><b>Pengayaan:</b> "+peng+"</p>";
+}
+function lembarHTML(sh){
+  var sc=scoreSheet(sh);
+  var rows="";
+  for(var i=0;i<state.key.pgCount;i++){ var k=state.key.pg[i], a=(sh.answers[i]||"").toUpperCase();
+    rows+="<tr><td>"+(i+1)+"</td><td>"+esc(k? k.answer||"—":"—")+"</td><td>"+esc(a||"—")+"</td><td>"+(!a?"Kosong":(k&&a===k.answer?"Benar":"Salah"))+"</td></tr>"; }
+  var es=state.key.essays.map(function(e,i){ return "<tr><td>Essay "+(i+1)+"</td><td>—</td><td>Skor "+(sh.essayScores[i]||0)+" / "+e.max+"</td><td>Dinilai guru</td></tr>"; }).join("");
+  return "<b>LEMBAR HASIL PEMERIKSAAN — "+esc(sh.name.toUpperCase())+"</b>"+
+  "<p style='font-size:14px'>Kelas: "+esc(sh.kelas)+" · Benar: "+sc.benar+" · Salah: "+sc.salah+" · Kosong: "+sc.kosong+" · Skor Essay: "+sc.essay+" · <b>Nilai Akhir: "+fmt(sc.nilai)+"</b> · "+(sc.nilai>=state.key.kktp?"Tuntas":"Belum Tuntas")+"</p>"+
+  "<table class='ptable'><thead><tr><th>No. Soal</th><th>Kunci</th><th>Jawaban / Skor Siswa</th><th>Hasil</th></tr></thead><tbody>"+rows+es+"</tbody></table>"+
+  (sh.essayText? "<p style='font-size:13.5px'><b>Transkrip essay:</b> "+esc(sh.essayText)+"</p>":"");
+}
+function reportBody(type, siswaId){
+  var ex=state.exam;
+  if(type==="analisis") return reportHead("Laporan Analisis Hasil Ulangan")+analisisHTML()+signBlock();
+  if(type==="lembar"){
+    var list = siswaId && siswaId!=="semua" ? state.sheets.filter(function(s){return s.id===siswaId && s.verified;}) : verifiedSheets();
+    if(!list.length) return reportHead("Laporan Hasil Evaluasi Pembelajaran")+"<p>Belum ada lembar siswa terverifikasi untuk dicetak.</p>";
+    return reportHead("Laporan Hasil Evaluasi Pembelajaran")+ list.map(lembarHTML).join("<div style='height:22px'></div>") + signBlock();
+  }
+  return reportHead("Laporan Hasil Evaluasi Pembelajaran")+nilaiTableHTML()+signBlock();
+}
+function renderLaporan(){
+  var vs=verifiedSheets();
+  var siswaOpts="<option value='semua'>Semua Siswa ("+vs.length+")</option>"+vs.map(function(s){return "<option value='"+s.id+"' "+(ui.lapSiswa===s.id?"selected":"")+">"+esc(s.name)+"</option>";}).join("");
+  function dc(type,ic,t,d){ return "<button class='doc-card "+(ui.lapType===type?"sel":"")+"' data-doc='"+type+"'><span class='ic'>"+ic+"</span><b>"+t+"</b><span>"+d+"</span></button>"; }
+  document.getElementById("mLaporan").innerHTML=
+  "<div class='card'><h2 class='title'>🖨 9. Cetak &amp; Ekspor Laporan Evaluasi</h2>"+
+  "<p class='sub'>Pilih jenis dokumen laporan yang ingin dicetak langsung, disimpan sebagai PDF, atau diekspor ke Excel (CSV).</p>"+
+  "<div class='doc-cards'>"+
+    dc("nilai","☰","Cetak Daftar Nilai Kelas","Rekap nilai lengkap dengan kop sekolah & tanda tangan guru")+
+    dc("analisis","📊","Cetak Analisis Hasil Ulangan","Laporan daya serap butir soal, remedial & pengayaan")+
+    dc("lembar","📄","Cetak Lembar Hasil Siswa","Rincian jawaban benar/salah per individu siswa untuk dibagikan")+
+    "<button class='doc-card' id='lExcel'><span class='ic' style='background:var(--green)'>X</span><b>Ekspor Nilai ke Excel</b><span>Unduh file format CSV kompatibel Microsoft Excel</span></button>"+
+  "</div>"+
+  "<div style='display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-top:20px'>"+
+    "<div class='field' style='min-width:230px'><label class='flabel' for='lSiswa'>Pilih Siswa (untuk Lembar Individual)</label><select id='lSiswa'>"+siswaOpts+"</select></div>"+
+    "<button class='btn navy' id='lPrint' style='margin-left:auto;padding:12px 22px'>🖨 Cetak / Simpan PDF Sekarang</button></div></div>"+
+  "<div class='report-preview' id='lPreview'>"+reportBody(ui.lapType, ui.lapSiswa)+"</div>";
+  document.querySelectorAll("[data-doc]").forEach(function(b){ b.onclick=function(){ ui.lapType=b.dataset.doc; renderLaporan(); }; });
+  document.getElementById("lSiswa").onchange=function(){ ui.lapSiswa=this.value;
+    if(ui.lapType!=="lembar"){ ui.lapType="lembar"; } renderLaporan(); };
+  document.getElementById("lExcel").onclick=exportCSV;
+  document.getElementById("lPrint").onclick=function(){ printReport(ui.lapType, ui.lapSiswa); };
+}
+function exportCSV(){
+  var st=stats(); if(!st.n){ toast("Belum ada nilai terverifikasi untuk diekspor."); return; }
+  var lines=["No;Nama Siswa;Kelas;Benar;Salah;Kosong;Skor Essay;Nilai;Status"];
+  st.list.slice().sort(function(a,b){return a.sh.name.localeCompare(b.sh.name);}).forEach(function(x,i){
+    lines.push([i+1, x.sh.name, x.sh.kelas, x.sc.benar, x.sc.salah, x.sc.kosong, x.sc.essay, fmt(x.sc.nilai).replace(".",","), x.sc.nilai>=state.key.kktp?"Tuntas":"Belum Tuntas"].join(";"));
+  });
+  download("Nilai_"+state.exam.mapel.replace(/[^\w]+/g,"_")+".csv", "\ufeff"+lines.join("\r\n"), "text/csv;charset=utf-8");
+  toast("File CSV diunduh — bisa dibuka di Microsoft Excel.");
+}
+function printReport(type, siswaId){
+  var css="body{font-family:Arial,sans-serif;color:#134e4a;margin:28px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #bcdcd6;padding:7px 9px;text-align:left}th{background:#e6f7f4}.kop{text-align:center;border-bottom:3px double #0f766e;padding-bottom:12px;margin-bottom:14px}.kop .sch{font-size:20px;font-weight:800;text-transform:uppercase}.kop .ttl{font-size:14px;font-weight:700;text-transform:uppercase;margin-top:3px}.meta-grid{display:flex;gap:18px;flex-wrap:wrap;background:#f0fdfa;border:1px solid #d7edea;padding:10px 14px;font-size:13px;margin-bottom:16px}.sign-flex{display:flex;justify-content:space-between;gap:30px;margin-top:32px}.sign-box{min-width:200px;font-size:14px}.sign-box .nm{margin-top:56px;font-weight:800;text-decoration:underline}.noprint{background:#ccfbf1;border:1px solid #5eead4;border-radius:8px;padding:10px 14px;font-size:13.5px;margin-bottom:16px}@media print{.noprint{display:none}}";
+  var html="<!doctype html><html lang='id'><head><meta charset='utf-8'><title>Laporan Hasil Ulangan</title><style>"+css+"</style></head><body>"+
+    "<div class='noprint'><b>Untuk mencetak / menyimpan PDF:</b> tekan <b>Ctrl+P</b> (di HP: menu ⋮ → Bagikan → Cetak), lalu pilih printer atau “Simpan sebagai PDF”.</div>"+
+    reportBody(type, siswaId)+
+    "</body></html>";
+  var w=window.open("","_blank");
+  if(w){ w.document.open(); w.document.write(html); w.document.close(); }
+  else { download("Laporan_Hasil_Ulangan.html", html, "text/html;charset=utf-8");
+    toast("Tab baru terblokir — file laporan diunduh. Buka file itu lalu cetak dari browser."); }
+}
+
+/* ================= 9. Pengaturan ================= */
+function renderPengaturan(){
+  document.getElementById("mPengaturan").innerHTML=
+  "<div class='card'><h2 class='title'>⚙ 9. Pengaturan Sistem, Pencadangan &amp; Pemulihan Data</h2>"+
+  "<p class='sub'>Seluruh data ujian, kunci jawaban, dan hasil pemeriksaan tersimpan secara lokal di browser perangkat ini sehingga dapat diakses kapan saja dari perangkat yang sama.</p>"+
+  "<div class='note public'><b>Tentang versi link publik ini:</b> data <b>tidak</b> tersimpan di server dan <b>tidak</b> dibagikan antar pengunjung. Guru lain yang membuka link yang sama akan melihat aplikasinya sendiri yang kosong. Data bisa hilang bila cache/riwayat browser dibersihkan — unduh cadangan JSON secara berkala.</div></div>"+
+  "<div class='grid cols-2'>"+
+    "<div class='card' style='margin-bottom:0'><b style='font-size:16.5px'>⬇ Cadangkan Data (Backup)</b>"+
+    "<p class='sub'>Unduh seluruh data ujian, kunci jawaban, dan hasil nilai siswa ke dalam satu file cadangan (.json) agar aman atau dapat dipindahkan ke laptop lain.</p>"+
+    "<button class='btn navy' id='setBackup'>📁 Unduh File Cadangan (.JSON)</button></div>"+
+    "<div class='card' style='margin-bottom:0'><b style='font-size:16.5px'>⬆ Pulihkan Data (Restore)</b>"+
+    "<p class='sub'>Buka kembali file cadangan (.json) yang pernah Anda simpan sebelumnya untuk melanjutkan pemeriksaan atau mencetak ulang laporan.</p>"+
+    "<button class='btn green' id='setRestore'>📂 Pilih File Cadangan (.JSON)</button></div>"+
+  "</div>"+
+  "<div class='card' style='margin-top:20px;border-color:#f3c8c8;background:#fff7f7'><div class='dash-head'><div>"+
+  "<b style='font-size:16.5px;color:#b4232a'>Reset &amp; Mulai Ujian Baru</b>"+
+  "<p class='sub' style='margin-bottom:0'>Menghapus seluruh data saat ini dari browser ini. Pastikan Anda sudah membuat cadangan terlebih dahulu.</p></div>"+
+  "<button class='btn red' id='setReset'>🗑 Hapus Semua Data</button></div></div>";
+  document.getElementById("setBackup").onclick=function(){
+    download("Cadangan_Pemeriksaan_Ulangan_"+todayStr()+".json", JSON.stringify(state,null,2), "application/json");
+    toast("File cadangan JSON diunduh."); };
+  document.getElementById("setRestore").onclick=function(){ document.getElementById("fileRestore").click(); };
+  document.getElementById("setReset").onclick=function(){
+    confirmModal("Hapus Semua Data?","Seluruh data ujian, kunci, foto lembar, dan nilai di browser ini akan dihapus permanen dan aplikasi kembali kosong (identitas SD default). Tindakan ini tidak bisa dibatalkan.","Hapus Semua",function(){
+      localStorage.removeItem(LS_KEY); state=defaultState(); ui.periksaId=null; save(); go("dashboard"); toast("Semua data dihapus. Aplikasi kembali kosong."); });
+  };
+}
+document.getElementById("fileRestore").addEventListener("change",function(){
+  var f=this.files&&this.files[0]; this.value=""; if(!f) return;
+  f.text().then(function(txt){
+    try{ var s=JSON.parse(txt); if(!s.exam||!s.key||!Array.isArray(s.sheets)) throw new Error("format");
+      state=s; state.sheets.forEach(syncSheet); ui.periksaId=null; save(); go("dashboard");
+      toast("Data berhasil dipulihkan dari file cadangan."); }
+    catch(e){ toast("File cadangan tidak valid — data tidak berubah."); }
+  });
+});
+
+/* ================= Data Simulasi (SD) ================= */
+function loadSimulation(){
+  state=defaultState();
+  state.exam.peserta=5; state.exam.tanggal=todayStr();
+  state.key={ pgCount:10, essayCount:1, kktp:75, opsi:4,
+    pg:["B","A","C","B","D","A","C","B","A","D"].map(function(a){ return {answer:a, weight:2}; }),
+    essays:[{ max:10, rubric:"Menyebutkan dua pecahan senilai dengan 1/2 (misalnya 2/4 dan 3/6) beserta cara memperolehnya: pembilang dan penyebut dikalikan bilangan yang sama." }] };
+  var K=["B","A","C","B","D","A","C","B","A","D"];
+  function mk(name,no,answers,esScore,esText){
+    var sh={ id:uid(), name:name, no:no, kelas:state.exam.kelas, kelasManual:false, file:"LJK_"+name.replace(/ /g,"_")+".jpg",
+      photo:null, src:"upload", answers:answers.slice(), essayText:esText, essayScores:[esScore], verified:true };
+    return sh;
+  }
+  function wrong(a,i){ var L=["A","B","C","D"]; return L.filter(function(x){return x!==a;})[i%3]; }
+  function ans(correctIdx, kosongIdx){ return K.map(function(k,i){ if(kosongIdx.indexOf(i)>=0) return ""; if(correctIdx.indexOf(i)>=0) return k; return wrong(k,i); }); }
+  state.sheets=[
+    mk("Aisyah Putri","001", ans([0,1,2,3,4,5,7,8,9],[ ]), 9, "Pecahan senilai dengan 1/2 adalah 2/4 dan 3/6, diperoleh dengan mengalikan pembilang dan penyebut dengan bilangan yang sama."),
+    mk("Bima Pratama","002", ans([0,1,2,3,5,6,8,9],[ ]), 8, "2/4 dan 3/6, karena pembilang dan penyebut 1/2 dikali 2 dan dikali 3."),
+    mk("Citra Lestari","003", ans([0,2,4,7,9],[ ]), 5, "Pecahan senilai 1/2 adalah 2/4."),
+    mk("Dimas Aditya","004", ans([0,1,3,4,5,6,7,8,9],[ ]), 9, "2/4, 3/6, dan 4/8 semuanya senilai dengan 1/2 karena pembilang dan penyebut dikalikan bilangan yang sama."),
+    mk("Eka Rahmawati","005", ans([1,5,8],[6]), 3, "1/2 sama dengan 2/4.")
+  ];
+  state.sheets.forEach(syncSheet);
+  save(); go("dashboard");
+  toast("Data simulasi Pecahan Kelas 4 dimuat: 5 siswa, 10 soal PG + 1 essay, semua terverifikasi.");
+}
+
+/* ================= Init ================= */
+state.sheets.forEach(syncSheet);
+render();
+    </script>
+  </body>
+</html>
